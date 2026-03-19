@@ -1,0 +1,174 @@
+{
+  "projectType": "framework",
+  "projectName": "Basilisk",
+  "projectDescription": "Basilisk is an open-source, modular astrodynamics simulation framework for spacecraft mission analysis, guidance/navigation/control development, and hardware-in-the-loop testing.",
+  "theme": "linden",
+  "primaryColor": "#1B3A6B",
+  "lightColor": "#4A7FBF",
+  "darkColor": "#0D1F3C",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "install",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/message-passing",
+              "concepts/simulation-process",
+              "concepts/modules-overview"
+            ]
+          },
+          {
+            "group": "Building from Source",
+            "pages": [
+              "build/overview",
+              "build/macos",
+              "build/linux",
+              "build/windows",
+              "build/custom-modules",
+              "build/containers"
+            ]
+          },
+          {
+            "group": "Simulation Modules",
+            "pages": [
+              "modules/dynamics",
+              "modules/environment",
+              "modules/sensors",
+              "modules/power",
+              "modules/communication",
+              "modules/thermal"
+            ]
+          },
+          {
+            "group": "FSW Algorithms",
+            "pages": [
+              "fsw/att-determination",
+              "fsw/att-guidance",
+              "fsw/att-control",
+              "fsw/orbit-control",
+              "fsw/optical-navigation",
+              "fsw/state-estimation"
+            ]
+          },
+          {
+            "group": "Tutorials & Examples",
+            "pages": [
+              "examples/basic-orbit",
+              "examples/attitude-feedback",
+              "examples/monte-carlo",
+              "examples/formation-flying",
+              "examples/small-body-nav"
+            ]
+          },
+          {
+            "group": "Creating Modules",
+            "pages": [
+              "dev/c-modules",
+              "dev/cpp-modules",
+              "dev/python-modules",
+              "dev/module-testing"
+            ]
+          },
+          {
+            "group": "Vizard Visualization",
+            "pages": [
+              "vizard/overview",
+              "vizard/download",
+              "vizard/gui",
+              "vizard/advanced"
+            ]
+          },
+          {
+            "group": "Support",
+            "pages": [
+              "support/release-notes",
+              "support/known-issues",
+              "support/coding-guidelines",
+              "support/faq"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Python Utilities",
+            "pages": [
+              "api/simulation-base-class",
+              "api/orbital-motion",
+              "api/rigid-body-kinematics",
+              "api/macros",
+              "api/viz-support"
+            ]
+          },
+          {
+            "group": "Simulation Modules",
+            "pages": [
+              "api/spacecraft",
+              "api/gravity-effector",
+              "api/reaction-wheels",
+              "api/thrusters",
+              "api/spice-interface"
+            ]
+          },
+          {
+            "group": "FSW Modules",
+            "pages": [
+              "api/mrp-feedback",
+              "api/mrp-steering",
+              "api/sun-safe-point",
+              "api/nav-translate-simple"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Modular spacecraft simulation with message-passing interface (MPI)",
+    "C/C++ execution speed with Python scripting interface via SWIG",
+    "Faster-than-realtime simulation (goal: year-in-a-day for 6-DOF dynamics)",
+    "Monte Carlo simulation with bit-for-bit repeatability",
+    "Hardware-in-the-loop (HIL) support with real-time synchronization",
+    "Comprehensive FSW algorithm library: attitude determination, guidance, and control",
+    "Dynamics effectors: reaction wheels, thrusters, flexible panels, fuel slosh, VSCMGs",
+    "Environment modeling: gravity, atmosphere, magnetic field, eclipse, SPICE ephemeris",
+    "MuJoCo-based rigid body dynamics integration",
+    "3D visualization via companion Vizard (Unity-based) application",
+    "Available on PyPI as `bsk` package with wheels for macOS, Linux, and Windows",
+    "Integrated unit and scenario testing with pytest"
+  ],
+  "publicApiSurface": [
+    "SimulationBaseClass.SimBaseClass",
+    "SimulationBaseClass.SimModel",
+    "orbitalMotion (Python utility module)",
+    "RigidBodyKinematics (Python utility module)",
+    "macros (Python utility module)",
+    "vizSupport.enableUnityVisualization()",
+    "simIncludeGravBody.gravBodyFactory",
+    "simIncludeRW.rwFactory",
+    "simIncludeThruster.thrusterFactory",
+    "simulation.dynamics.spacecraft.Spacecraft",
+    "simulation.dynamics.reactionWheels.ReactionWheelStateEffector",
+    "simulation.dynamics.Thrusters.ThrusterStateEffector",
+    "simulation.environment.spiceInterface.SpiceInterface",
+    "fswAlgorithms.attControl.MRP_Feedback",
+    "fswAlgorithms.attGuidance.attRefGen",
+    "fswAlgorithms.attDetermination.sunSafePoint",
+    "utilities.MonteCarlo.Controller",
+    "bskExamples (CLI command)",
+    "bskLargeData (CLI command)"
+  ]
+}
