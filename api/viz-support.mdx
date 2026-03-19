@@ -1,0 +1,124 @@
+---
+title: vizSupport
+description: Helper functions for connecting Basilisk simulations to the Vizard visualization tool, including coordinate transforms, sprite configuration, and live/recorded data streaming.
+---
+
+## Overview
+
+`vizSupport` provides utilities for setting up a `VizInterface` module, converting between coordinate representations, and configuring visual properties (sprites, colors) that Vizard consumes.
+
+```python
+from Basilisk.utilities import vizSupport
+```
+
+If the optional `vizInterface` module is not installed, the module still imports successfully but visualization functions raise an `ImportError` at call time.
+
+---
+
+## Coordinate conversion
+
+<ParamField path="lla2fixedframe(lla_GP, radEquator, radRatio)" type="function">
+  Converts a geodetic latitude/longitude/altitude point on a reference ellipsoid to body-fixed Cartesian coordinates.
+
+  ```python
+  r_GP_P = vizSupport.lla2fixedframe(lla_GP, radEquator, radRatio)
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="lla_GP" type="list[float]" required>
+      `[lat_rad, lon_rad, alt_m]` — geodetic position of point G relative to the parent body.
+    </ParamField>
+    <ParamField path="radEquator" type="float" required>
+      Equatorial radius of the parent body [m].
+    </ParamField>
+    <ParamField path="radRatio" type="float" required>
+      Ratio of polar radius to equatorial radius.
+    </ParamField>
+  </Expandable>
+
+  Returns a 3-element list `[X, Y, Z]` [m] in the body-fixed frame. Raises `ValueError` if `lla_GP` has the wrong length or latitude is out of `[-π/2, π/2]`.
+</ParamField>
+
+<ParamField path="fixedframe2lla(r_GP_P, radEquator, radRatio)" type="function">
+  Converts body-fixed Cartesian coordinates to geodetic latitude/longitude/altitude.
+
+  ```python
+  lla_GP = vizSupport.fixedframe2lla(r_GP_P, radEquator, radRatio)
+  ```
+
+  Returns `[lat_rad, lon_rad, alt_m]`.
+</ParamField>
+
+---
+
+## Color and sprite helpers
+
+<ParamField path="toRGBA255(color, alpha=None)" type="function">
+  Normalizes a color specification to a 4-element `[R, G, B, A]` list with values in `[0, 255]`.
+
+  ```python
+  rgba = vizSupport.toRGBA255("red")
+  rgba = vizSupport.toRGBA255([255, 128, 0, 200])
+  ```
+
+  Accepts a matplotlib color name string or a pre-normalized `[R, G, B, A]` list.
+</ParamField>
+
+<ParamField path="setSprite(shape, color=None)" type="function">
+  Builds a protobuffer sprite-setting string for use in `VizInterface`.
+
+  ```python
+  sprite_str = vizSupport.setSprite("CIRCLE", color="cyan")
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="shape" type="str" required>
+      One of `"CIRCLE"`, `"SQUARE"`, `"TRIANGLE"`, `"STAR"`, or `"bskSat"`.
+    </ParamField>
+    <ParamField path="color" type="str | list | None" default="None">
+      RGBA color as a color-name string or a `[R, G, B, A]` list in `[0, 255]`. Not applicable when `shape="bskSat"`.
+    </ParamField>
+  </Expandable>
+
+  Returns a string. Raises `KeyError` for an unknown shape or `ValueError` if color is set for `"bskSat"`.
+</ParamField>
+
+---
+
+## Internal validation helpers
+
+<ParamField path="assert_option(value, low, high, default=None)" type="function">
+  Checks that `value` is in `[low, high]` and applies `default` when `value is None`.
+</ParamField>
+
+<ParamField path="assert_trinary(value, default=0)" type="function">
+  Checks that `value` is in `{-1, 0, 1}`. Maps `False` to the non-default of `-1`/`0`.
+</ParamField>
+
+---
+
+## Usage example
+
+```python
+from Basilisk.utilities import vizSupport, SimulationBaseClass, macros
+from Basilisk.simulation import spacecraft
+
+scSim = SimulationBaseClass.SimBaseClass()
+scObject = spacecraft.Spacecraft()
+scObject.ModelTag = "bsk-Sat"
+
+# Attach Vizard live-streaming (requires vizInterface)
+viz = vizSupport.enableUnityVisualization(
+    scSim,
+    "simTask",
+    scObject,
+    liveStream=True,
+)
+
+# Configure a ground location marker
+r_site = vizSupport.lla2fixedframe(
+    [0.6981, -1.5708, 0.0],   # [rad, rad, m]
+    6378136.6,                # equatorial radius [m]
+    6356751.9 / 6378136.6,   # polar/equatorial ratio
+)
+```

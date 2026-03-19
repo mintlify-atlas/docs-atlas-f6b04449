@@ -1,0 +1,112 @@
+---
+title: mrpSteering
+description: MRP-based attitude steering law that converts attitude guidance error into an angular-rate command for an inner rate-control loop.
+---
+
+## Overview
+
+`mrpSteering` implements a steering law that maps an MRP attitude error to a desired angular-rate command. It is designed to be the outer loop of a cascaded attitude control architecture, with its output consumed by a rate-tracking inner loop (e.g., a rate servo or reaction-wheel speed controller).
+
+The steering saturation function uses a proportional and a cubic term to smoothly bound the commanded rate.
+
+```python
+from Basilisk.fswAlgorithms import mrpSteering
+
+steering = mrpSteering.mrpSteering()
+steering.ModelTag = "mrpSteering"
+```
+
+---
+
+## Configuration parameters
+
+<ParamField path="K1" type="double">
+  Proportional gain applied to the MRP attitude error [rad/s].
+
+  ```python
+  steering.K1 = 0.05  # [rad/s]
+  ```
+</ParamField>
+
+<ParamField path="K3" type="double">
+  Cubic gain applied to the MRP error in the steering saturation function [rad/s]. Increases damping for large errors.
+
+  ```python
+  steering.K3 = 0.75  # [rad/s]
+  ```
+</ParamField>
+
+<ParamField path="omega_max" type="double">
+  Maximum angular-rate command magnitude [rad/s]. Acts as the saturation bound of the steering law.
+
+  ```python
+  steering.omega_max = 0.1  # [rad/s]
+  ```
+</ParamField>
+
+<ParamField path="ignoreOuterLoopFeedforward" type="uint32_t">
+  Boolean flag (`0` or `1`). When set to `1`, the outer-loop feedforward term (reference angular acceleration) is excluded from the rate command. Default: `0`.
+
+  ```python
+  steering.ignoreOuterLoopFeedforward = 0
+  ```
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="guidInMsg" type="AttGuidMsg_C">
+  Attitude guidance input message. Provides the MRP error `sigma_BR`, angular-rate error `omega_BR_B`, reference rate `omega_RN_B`, and reference angular acceleration.
+
+  ```python
+  steering.guidInMsg.subscribeTo(attGuidMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="rateCmdOutMsg" type="RateCmdMsg_C">
+  Commanded body angular-rate vector [rad/s] to be tracked by the inner rate loop.
+</ResponseField>
+
+---
+
+## C-level functions
+
+<ParamField path="MRPSteeringLaw(configData, sigma_BR, omega_ast, omega_ast_p)" type="function">
+  Core steering-law computation callable from C/C++.
+
+  ```c
+  MRPSteeringLaw(configData, sigma_BR, omega_ast, omega_ast_p);
+  ```
+
+  Writes the commanded rate `omega_ast` and its derivative `omega_ast_p` given attitude error `sigma_BR`.
+</ParamField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.fswAlgorithms import mrpSteering
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+scSim.CreateNewProcess("fswProc")
+scSim.CreateNewTask("fswTask", macros.sec2nano(0.5))
+
+steering = mrpSteering.mrpSteering()
+steering.ModelTag  = "mrpSteering"
+steering.K1        = 0.05   # [rad/s]
+steering.K3        = 0.75   # [rad/s]
+steering.omega_max = 0.1    # [rad/s]
+
+steering.guidInMsg.subscribeTo(attGuidMsg)
+scSim.AddModelToTask("fswTask", steering)
+
+# Connect rate output to an inner rate servo
+# innerRateServo.rateRefInMsg.subscribeTo(steering.rateCmdOutMsg)
+```

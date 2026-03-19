@@ -1,0 +1,103 @@
+---
+title: "Welcome to Basilisk"
+description: "An open-source, modular astrodynamics simulation framework for spacecraft mission analysis, GNC development, and hardware-in-the-loop testing."
+---
+
+## What is Basilisk?
+
+Basilisk (BSK) is a fast, open-source spacecraft-centric mission simulation framework developed jointly by the University of Colorado [AVS Lab](http://hanspeterschaub.info/AVSlab.html) and the [Laboratory for Atmospheric and Space Physics](http://lasp.colorado.edu) (LASP).
+
+The framework provides a modular collection of spacecraft simulation building blocks written in C/C++ with a Python scripting interface. Think of it as a set of spacecraft "lego blocks" — pre-validated, reusable modules that you assemble into complete mission simulations.
+
+<CardGroup cols={2}>
+  <Card title="Quick Install" icon="rocket" href="/install">
+    Install via PyPI in one command and run your first simulation in minutes.
+  </Card>
+  <Card title="Quickstart Tutorial" icon="play" href="/quickstart">
+    Step-by-step guide to setting up a basic orbital simulation.
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/architecture">
+    Understand the modular architecture and message-passing interface.
+  </Card>
+  <Card title="Examples" icon="code" href="/examples/basic-orbit">
+    Explore over 100 integrated simulation scenarios.
+  </Card>
+</CardGroup>
+
+## Key capabilities
+
+<CardGroup cols={2}>
+  <Card title="Faster-than-realtime simulation" icon="gauge-high">
+    C/C++ execution with Python scripting enables simulating a mission year in under a day for 6-DOF dynamics.
+  </Card>
+  <Card title="Modular architecture" icon="puzzle-piece">
+    Swap, extend, and reconfigure simulation components without impacting the rest of your simulation.
+  </Card>
+  <Card title="Monte Carlo engine" icon="chart-scatter">
+    Built-in bit-for-bit repeatable Monte Carlo capability with configurable distribution functions.
+  </Card>
+  <Card title="Hardware-in-the-loop" icon="microchip">
+    Real-time synchronization support for HIL testing with actual flight hardware.
+  </Card>
+  <Card title="Rich FSW library" icon="satellite">
+    Pre-built attitude determination, guidance, and control algorithms ready to use.
+  </Card>
+  <Card title="3D Visualization" icon="cube">
+    Companion Vizard application provides interactive 3D visualization of spacecraft and orbits.
+  </Card>
+</CardGroup>
+
+## What Basilisk is used for
+
+- Astrodynamics research modeling complex spacecraft dynamical behaviors
+- Developing and validating new guidance, estimation, and control solutions
+- Supporting mission concept development and flight software design
+- Hardware-in-the-loop testing by simulating spacecraft states in real time
+- Analysis of flight data compared against expected behavior
+- Spacecraft AI-based autonomy development
+
+## Architecture overview
+
+Basilisk simulations are composed of **modules** that communicate through a **message-passing interface (MPI)**. Each module has defined input and output message connections — connecting these creates the full spacecraft simulation.
+
+```
+[Gravity Effector] ──► [Spacecraft] ──► [Navigation Filter]
+                           │
+                    [Reaction Wheels] ──► [MRP Feedback Controller]
+                           │
+                    [Thruster Effector]
+```
+
+The Python layer uses [SWIG](http://swig.org) to expose the C/C++ modules, giving you full scripting control over task rates, model parameters, and output configuration without recompiling.
+
+## Getting started
+
+<Steps>
+  <Step title="Install Basilisk">
+    Install the prebuilt wheel from PyPI:
+    ```bash
+    pip install bsk
+    ```
+  </Step>
+  <Step title="Download examples">
+    Get all tutorial scripts locally:
+    ```bash
+    bskExamples
+    ```
+  </Step>
+  <Step title="Run your first simulation">
+    ```bash
+    python scenarioBasicOrbit.py
+    ```
+  </Step>
+</Steps>
+
+See the [Installation guide](/install) for platform-specific details and advanced options.
+
+## Platforms
+
+Basilisk runs on **macOS**, **Linux**, and **Windows**. Prebuilt wheels are available for Python 3.9–3.14.
+
+## License
+
+Basilisk is released under the [ISC open-source license](https://en.wikipedia.org/wiki/ISC_license).

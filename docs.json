@@ -1,122 +1,151 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Basilisk",
+  "theme": "linden",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#1B3A6B",
+    "light": "#4A7FBF",
+    "dark": "#0D1F3C"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/AVSLab/basilisk"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/AVSLab/basilisk"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "install",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/architecture",
+              "concepts/message-passing",
+              "concepts/simulation-process",
+              "concepts/modules-overview"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Building from Source",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "build/overview",
+              "build/macos",
+              "build/linux",
+              "build/windows",
+              "build/custom-modules",
+              "build/containers"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Simulation Modules",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "modules/dynamics",
+              "modules/environment",
+              "modules/sensors",
+              "modules/power",
+              "modules/communication",
+              "modules/thermal"
+            ]
+          },
+          {
+            "group": "FSW Algorithms",
+            "pages": [
+              "fsw/att-determination",
+              "fsw/att-guidance",
+              "fsw/att-control",
+              "fsw/orbit-control",
+              "fsw/optical-navigation",
+              "fsw/state-estimation"
+            ]
+          },
+          {
+            "group": "Tutorials & Examples",
+            "pages": [
+              "examples/basic-orbit",
+              "examples/attitude-feedback",
+              "examples/monte-carlo",
+              "examples/formation-flying",
+              "examples/small-body-nav"
+            ]
+          },
+          {
+            "group": "Creating Modules",
+            "pages": [
+              "dev/c-modules",
+              "dev/cpp-modules",
+              "dev/python-modules",
+              "dev/module-testing"
+            ]
+          },
+          {
+            "group": "Vizard Visualization",
+            "pages": [
+              "vizard/overview",
+              "vizard/download",
+              "vizard/gui",
+              "vizard/advanced"
+            ]
+          },
+          {
+            "group": "Support",
+            "pages": [
+              "support/release-notes",
+              "support/known-issues",
+              "support/coding-guidelines",
+              "support/faq"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Python Utilities",
             "pages": [
-              "api-reference/introduction"
+              "api/simulation-base-class",
+              "api/orbital-motion",
+              "api/rigid-body-kinematics",
+              "api/macros",
+              "api/viz-support"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Simulation Modules",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/spacecraft",
+              "api/gravity-effector",
+              "api/reaction-wheels",
+              "api/thrusters",
+              "api/spice-interface"
+            ]
+          },
+          {
+            "group": "FSW Modules",
+            "pages": [
+              "api/mrp-feedback",
+              "api/mrp-steering",
+              "api/sun-safe-point",
+              "api/nav-translate-simple"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,314 @@
+---
+title: SimulationBaseClass
+description: Base class for all Basilisk simulations. Manages processes, tasks, modules, and event-driven simulation execution.
+---
+
+## Overview
+
+`SimBaseClass` is the root class you subclass (or instantiate directly) for every Basilisk simulation. It wraps the C-level `SimModel` object and exposes Python-level APIs for constructing processes, tasks, and modules, scheduling events, and running the simulation.
+
+```python
+from Basilisk.utilities import SimulationBaseClass
+
+scSim = SimulationBaseClass.SimBaseClass()
+```
+
+## SimBaseClass
+
+### Constructor
+
+```python
+SimBaseClass()
+```
+
+Creates a new simulation instance. Initializes `TotalSim`, empty task and process lists, the event map, and a `BSKLogger`.
+
+### Process and task setup
+
+<ParamField path="CreateNewProcess" type="method">
+  Creates a simulation process and registers it with the simulation engine.
+
+  ```python
+  proc = scSim.CreateNewProcess(procName, priority=-1)
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="procName" type="str" required>
+      Unique name for the process.
+    </ParamField>
+    <ParamField path="priority" type="int" default="-1">
+      Execution priority. Higher values execute first.
+    </ParamField>
+  </Expandable>
+
+  Returns a `simulationArchTypes.ProcessBaseClass` object.
+</ParamField>
+
+<ParamField path="CreateNewTask" type="method">
+  Creates a simulation task with a fixed update rate.
+
+  ```python
+  task = scSim.CreateNewTask(TaskName, TaskRate, FirstStart=0)
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="TaskName" type="str" required>
+      Unique name for the task.
+    </ParamField>
+    <ParamField path="TaskRate" type="int" required>
+      Update period in nanoseconds.
+    </ParamField>
+    <ParamField path="FirstStart" type="int" default="0">
+      Nanoseconds to elapse before the task first executes.
+    </ParamField>
+  </Expandable>
+
+  Returns a `simulationArchTypes.TaskBaseClass` object.
+</ParamField>
+
+<ParamField path="AddModelToTask" type="method">
+  Adds a module to a named task and optionally sets its execution priority within that task.
+
+  ```python
+  scSim.AddModelToTask(TaskName, NewModel, ModelData=None, ModelPriority=-1)
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="TaskName" type="str" required>
+      Name of an existing task.
+    </ParamField>
+    <ParamField path="NewModel" type="object" required>
+      Module instance to add.
+    </ParamField>
+    <ParamField path="ModelData" type="object | None" default="None">
+      Optional struct for C BSK modules. Pass an `int` here to use it as `ModelPriority` (legacy calling convention).
+    </ParamField>
+    <ParamField path="ModelPriority" type="int" default="-1">
+      Priority within the task. Higher values execute first.
+    </ParamField>
+  </Expandable>
+
+  Raises `ValueError` if `TaskName` does not match any registered task.
+</ParamField>
+
+### Simulation execution
+
+<ParamField path="InitializeSimulation" type="method">
+  Calls `SelfInit()` and `Reset()` on every module. You must call this before `ExecuteSimulation()`.
+
+  ```python
+  scSim.InitializeSimulation()
+  ```
+</ParamField>
+
+<ParamField path="ConfigureStopTime" type="method">
+  Sets the simulation stop time.
+
+  ```python
+  scSim.ConfigureStopTime(TimeStop, StopCondition="<=")
+  ```
+
+  <Expandable title="Parameters">
+    <ParamField path="TimeStop" type="int" required>
+      Stop time in nanoseconds.
+    </ParamField>
+    <ParamField path="StopCondition" type="str" default="lte">
+      `"<="` (default) stops without exceeding `TimeStop`. `">="` runs until `TimeStop` is minimally exceeded.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="ExecuteSimulation" type="method">
+  Runs the simulation until the configured stop time or until a terminal event fires.
+
+  ```python
+  scSim.ExecuteSimulation()
+  ```
+</ParamField>
+
+<ParamField path="SetProgressBar" type="method">
+  Enables or disables a terminal progress bar during execution.
+
+  ```python
+  scSim.SetProgressBar(True)
+  ```
+</ParamField>
+
+### Task control
+
+<ParamField path="enableTask" type="method">
+  Enables a previously disabled task.
+
+  ```python
+  scSim.enableTask(TaskName)
+  ```
+</ParamField>
+
+<ParamField path="disableTask" type="method">
+  Prevents a task from executing without removing it.
+
+  ```python
+  scSim.disableTask(TaskName)
+  ```
+</ParamField>
+
+<ParamField path="ResetTask" type="method">
+  Resets all modules in the named task at the current simulation time.
+
+  ```python
+  scSim.ResetTask(taskName)
+  ```
+</ParamField>
+
+### Visualization
+
+<ParamField path="ShowExecutionOrder" type="method">
+  Prints the process → task → module execution order to the terminal with color coding.
+
+  ```python
+  scSim.ShowExecutionOrder()
+  ```
+</ParamField>
+
+<ParamField path="ShowExecutionFigure" type="method">
+  Renders a matplotlib figure showing the process/task/module hierarchy.
+
+  ```python
+  fig = scSim.ShowExecutionFigure(show_plots=False)
+  ```
+</ParamField>
+
+### Event system
+
+<ParamField path="createNewEvent" type="method">
+  Registers a new event handler.
+
+  ```python
+  scSim.createNewEvent(eventName, *args, **kwargs)
+  ```
+
+  All extra arguments are forwarded to `EventHandlerClass`. See the `EventHandlerClass` section below.
+</ParamField>
+
+<ParamField path="setEventActivity" type="method">
+  Activates or deactivates a named event.
+
+  ```python
+  scSim.setEventActivity(eventName, activityCommand)
+  ```
+</ParamField>
+
+<ParamField path="setAllButCurrentEventActivity" type="method">
+  Sets activity on all events except `currentEventName`. Pass `useIndex=True` to restrict changes to events sharing the same index suffix.
+
+  ```python
+  scSim.setAllButCurrentEventActivity(currentEventName, activityCommand, useIndex=False)
+  ```
+</ParamField>
+
+---
+
+## EventHandlerClass
+
+Encapsulates an event's check strategy, condition, and action.
+
+```python
+EventHandlerClass(
+    eventName,
+    eventRate=int(1e9),
+    eventActive=False,
+    conditionFunction=None,
+    actionFunction=None,
+    conditionTime=None,
+    terminal=False,
+    exactRateMatch=True,
+    conditionList=None,   # deprecated
+    actionList=None,      # deprecated
+)
+```
+
+<ParamField path="eventName" type="str" required>
+  Unique name for this event.
+</ParamField>
+
+<ParamField path="eventRate" type="int" default="1000000000">
+  Check interval in nanoseconds (default 1 s).
+</ParamField>
+
+<ParamField path="eventActive" type="bool" default="false">
+  Whether the event starts active.
+</ParamField>
+
+<ParamField path="conditionFunction" type="callable | None" default="None">
+  Function `(sim) -> bool`. Called to test whether the event should fire. Mutually exclusive with `conditionTime` and `conditionList`.
+</ParamField>
+
+<ParamField path="actionFunction" type="callable | None" default="None">
+  Function `(sim) -> None`. Called when the condition returns `True`. Mutually exclusive with `actionList`.
+</ParamField>
+
+<ParamField path="conditionTime" type="int | None" default="None">
+  Fire the event at the first timestep at or after this nanosecond value. Mutually exclusive with `conditionFunction`.
+</ParamField>
+
+<ParamField path="terminal" type="bool" default="false">
+  If `True`, the simulation terminates when this event fires.
+</ParamField>
+
+<ParamField path="exactRateMatch" type="bool" default="true">
+  When `True`, the event is checked only at exact multiples of `eventRate`. When `False`, the event is checked whenever `eventRate` has elapsed since the last check.
+</ParamField>
+
+### Usage example
+
+```python
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+proc  = scSim.CreateNewProcess("mainProc")
+scSim.CreateNewTask("mainTask", macros.sec2nano(1.0))
+
+# Terminate at t = 100 s
+scSim.createNewEvent(
+    "stopEvent",
+    eventRate=macros.sec2nano(1.0),
+    eventActive=True,
+    terminal=True,
+    conditionTime=macros.sec2nano(100.0),
+    actionFunction=lambda sim: None,
+)
+
+scSim.InitializeSimulation()
+scSim.ConfigureStopTime(macros.sec2nano(200.0))
+scSim.ExecuteSimulation()
+```
+
+---
+
+## Module-level helpers
+
+<ParamField path="SetCArray" type="function">
+  Writes a Python list into a SWIG-wrapped C array.
+
+  ```python
+  SetCArray(InputList, VarType, ArrayPointer)
+  ```
+</ParamField>
+
+<ParamField path="getCArray" type="function">
+  Reads a SWIG-wrapped C array into a Python list.
+
+  ```python
+  values = getCArray(varType, arrayPointer, arraySize)
+  ```
+</ParamField>
+
+<ParamField path="synchronizeTimeHistories" type="function">
+  Interpolates multiple time-history arrays onto a common time base.
+
+  ```python
+  synced = synchronizeTimeHistories(arrayList)
+  ```
+
+  `arrayList` is a list of 2-D numpy arrays where column 0 is the time axis.
+</ParamField>

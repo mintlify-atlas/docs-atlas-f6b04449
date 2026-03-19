@@ -1,0 +1,132 @@
+---
+title: "Optical navigation"
+description: "Camera-based navigation modules that estimate spacecraft position relative to a planetary body by filtering measurements derived from optical images, including relative OD UKFs, pixel-line bias estimation, and fault detection."
+---
+
+Optical navigation (OpNav) modules estimate spacecraft position from images of planetary bodies. Raw images are first processed by image-analysis modules (e.g., `houghCircles`, `pixelLineConverter`) to extract geometric measurements, which are then filtered by the modules on this page.
+
+<CardGroup cols={2}>
+  <Card title="Relative OD UKF" icon="circle-dot">
+    Filters planet-image position measurements to estimate spacecraft position in the inertial frame.
+  </Card>
+  <Card title="Pixel-line bias UKF" icon="camera">
+    Extends the relative OD UKF with pixel and line measurement bias estimation.
+  </Card>
+  <Card title="Fault detection" icon="shield-check">
+    Merges or selects between two OpNav measurement sources with configurable fault tolerance.
+  </Card>
+  <Card title="Heading SuKF" icon="compass">
+    Estimates an arbitrary heading direction from OpNav measurements (see Attitude Determination).
+  </Card>
+</CardGroup>
+
+## Relative OD UKF (`relativeODuKF`)
+
+This module filters position measurements derived from planetary images to estimate the spacecraft's relative position with respect to the observed body, expressed in the inertial frame. It uses an Unscented Kalman Filter (UKF). The raw image measurements are first processed by `houghCircles` and `pixelLineConverter` to produce the `OpNavMsgPayload` inputs this filter consumes.
+
+### Messages
+
+| Variable | Type | Direction | Description |
+|---|---|---|---|
+| `opNavInMsg` | `OpNavMsgPayload` | Input | Processed position measurement from image pipeline |
+| `navStateOutMsg` | `NavTransMsgPayload` | Output | Estimated spacecraft position and velocity |
+| `filtDataOutMsg` | `OpNavFilterMsgPayload` | Output | Filter state, covariance, and residuals |
+
+```python
+from Basilisk.fswAlgorithms import relativeODuKF
+import numpy as np
+
+odFilter = relativeODuKF.RelativeODuKF()
+odFilter.ModelTag = "relativeODuKF"
+
+# initial state: position [m] and velocity [m/s] in inertial frame
+odFilter.stateInit = [7000.0e3, 0.0, 0.0, 0.0, 7.5e3, 0.0]
+
+# process and measurement noise
+odFilter.processNoise = np.diag([1.0, 1.0, 1.0, 0.001, 0.001, 0.001]).tolist()
+odFilter.measNoiseScaling = 1.0
+
+odFilter.opNavInMsg.subscribeTo(pixelLineConverterMsg)
+scSim.AddModelToTask(taskName, odFilter)
+```
+
+## Pixel-line bias UKF (`pixelLineBiasUKF`)
+
+Extends the relative OD UKF by incorporating pixel and line measurement biases directly into the filter state. Instead of relying on pre-converted position measurements, it reads detected circle data (`OpNavCirclesMsgPayload`) and integrates the pixel-to-line transformation into the measurement model. This makes it more robust to systematic camera calibration errors.
+
+### Messages
+
+| Variable | Type | Direction | Description |
+|---|---|---|---|
+| `circlesInMsg` | `OpNavCirclesMsgPayload` | Input | Detected planet limb circle data |
+| `cameraConfigInMsg` | `CameraConfigMsgPayload` | Input | Camera intrinsic parameters |
+| `attInMsg` | `NavAttMsgPayload` | Input | Spacecraft attitude |
+| `navStateOutMsg` | `NavTransMsgPayload` | Output | Estimated position and velocity |
+| `filtDataOutMsg` | `PixelLineFilterMsgPayload` | Output | Full filter state including pixel/line biases |
+
+```python
+from Basilisk.fswAlgorithms import pixelLineBiasUKF
+
+pixelFilter = pixelLineBiasUKF.pixelLineBiasUKF()
+pixelFilter.ModelTag = "pixelLineBiasUKF"
+
+pixelFilter.circlesInMsg.subscribeTo(houghCirclesMsg)
+pixelFilter.cameraConfigInMsg.subscribeTo(cameraConfigMsg)
+pixelFilter.attInMsg.subscribeTo(navAttMsg)
+scSim.AddModelToTask(taskName, pixelFilter)
+```
+
+<Tip>
+Use `pixelLineBiasUKF` when your camera has a significant, slowly-varying pixel or line bias that degrades `relativeODuKF` accuracy. The augmented state estimates and removes this bias online.
+</Tip>
+
+## Fault detection (`faultDetection`)
+
+Compares two independent OpNav measurement sources and produces a single fused or selected output. You configure a fault mode that determines how the two inputs are combined and how failures are handled.
+
+### Fault modes
+
+| Mode | Behavior |
+|---|---|
+| `0` | Least restrictive: uses whichever measurement is available; merges both when both are present. |
+| `1` | Moderate: uses the primary measurement when both are available; checks secondary for dissimilarity. |
+| `2` | Most restrictive: primary is only used when the secondary confirms it. |
+
+When both measurements are available and consistent, mode 0 fuses them using an inverse-covariance weighted average:
+
+```
+P = (P1⁻¹ + P2⁻¹)⁻¹
+x = P (P1⁻¹ x1 + P2⁻¹ x2)
+```
+
+### Messages
+
+| Variable | Type | Direction | Description |
+|---|---|---|---|
+| `navMeasPrimaryInMsg` | `OpNavMsgPayload` | Input | Primary navigation measurement |
+| `navMeasSecondaryInMsg` | `OpNavMsgPayload` | Input | Secondary navigation measurement |
+| `cameraConfigInMsg` | `CameraConfigMsgPayload` | Input | Camera configuration |
+| `attInMsg` | `NavAttMsgPayload` | Input | Spacecraft attitude |
+| `opNavOutMsg` | `OpNavMsgPayload` | Output | Fused or selected navigation measurement |
+
+```python
+from Basilisk.fswAlgorithms import faultDetection
+
+faultDet = faultDetection.FaultDetectionData()
+faultDet.sigmaFault = 3    # covariance multiplier for fault trigger
+faultDet.faultMode = 1     # use primary, check secondary
+
+faultDet.navMeasPrimaryInMsg.subscribeTo(relativeODMsg)
+faultDet.navMeasSecondaryInMsg.subscribeTo(pixelBiasMsg)
+faultDet.cameraConfigInMsg.subscribeTo(cameraConfigMsg)
+faultDet.attInMsg.subscribeTo(navAttMsg)
+scSim.AddModelToTask(taskName, faultDet)
+```
+
+<Note>
+The `sigmaFault` parameter controls how far the two measurements must disagree (in units of their combined covariance) before a fault is declared. A value of 3 corresponds to a 3-sigma threshold.
+</Note>
+
+## Small-body navigation (EKF and UKF)
+
+For proximity operations around small bodies, see the `smallBodyNavEKF` and `smallBodyNavUKF` modules documented in [State estimation](/fsw/state-estimation). Those filters jointly estimate spacecraft relative position, velocity, and the small body's attitude and spin rate.

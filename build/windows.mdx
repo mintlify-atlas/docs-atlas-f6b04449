@@ -1,0 +1,165 @@
+---
+title: Build on Windows
+description: Step-by-step instructions for building Basilisk from source on Windows using Visual Studio 2022.
+---
+
+These instructions were developed and tested on Windows 11 with Visual Studio Community 17 2022. Basilisk supports Python 3.9 – 3.14 on Windows.
+
+<Warning>
+  You must run the build from an account with administrator privileges.
+</Warning>
+
+## Required tools
+
+- **Python 3.9 – 3.14** — 64-bit Windows installer from [python.org](https://www.python.org/downloads/windows/)
+- **Visual Studio 17 2022** — Community edition is sufficient. Install the **Desktop development with C++** workload.
+- **pip** — included with Python 3.9+
+
+<Note>
+  Use 64-bit (x64) installations for Python and Visual Studio. Mixing 32-bit and 64-bit components is not supported.
+</Note>
+
+## Build steps
+
+<Steps>
+  <Step title="Install Python">
+    Download and run the Windows installer from [python.org](https://www.python.org/downloads/windows/).
+
+    In the **Optional Features** screen, select all options.
+
+    In the **Advanced Options** screen, select both:
+    - **Download debugging symbols**
+    - **Download debug binaries (requires VS 2017 or later)**
+
+    These options are required if you want to attach a debugger to C/C++ code.
+  </Step>
+
+  <Step title="Configure environment variables">
+    Add the Basilisk output directory to your `PATH` so that Python can find the built modules:
+
+    1. Right-click **My Computer** and select **Properties**.
+    2. Under the **Advanced** tab, click **Environment Variables**.
+    3. Under **User Variables**, select **Path** and click **Edit**.
+    4. Add the Basilisk library directory:
+
+    ```text
+    C:\path\to\basilisk\dist3\Basilisk
+    ```
+
+    Replace `C:\path\to\basilisk` with the actual path to your Basilisk folder. The `dist3` folder is created automatically when you run `python conanfile.py`.
+
+    <Note>
+      After modifying environment variables, close and reopen Command Prompt. A full machine reboot may be required for the changes to take effect.
+    </Note>
+  </Step>
+
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/AVSLab/basilisk.git
+    cd basilisk
+    ```
+  </Step>
+
+  <Step title="Create a virtual environment">
+    In Command Prompt from the Basilisk root directory:
+
+    ```bash
+    python -m venv .venv
+    .venv\Scripts\activate
+    ```
+
+    Your prompt will show `(.venv)` when the environment is active. To deactivate it later:
+
+    ```bash
+    deactivate
+    ```
+  </Step>
+
+  <Step title="Install build dependencies">
+    ```bash
+    pip install -r requirements_dev.txt
+    ```
+
+    This installs CMake, Conan, SWIG, and other build tools.
+
+    <Warning>
+      Do not install `conan` from the [conan.io downloads page](https://conan.io/downloads.html). The standalone binary installer causes issues with the Basilisk build system. Always install Conan via `pip` as shown above.
+    </Warning>
+  </Step>
+
+  <Step title="Build Basilisk">
+    From the Basilisk root directory in Command Prompt:
+
+    ```bash
+    python conanfile.py
+    ```
+
+    This fetches C++ dependencies, generates a Visual Studio 2022 solution in `dist3\`, and compiles the project.
+
+    To use Visual Studio 2019 instead:
+
+    ```bash
+    python conanfile.py --generator "Visual Studio 16 2019"
+    ```
+  </Step>
+
+  <Step title="Verify the build">
+    ```bash
+    cd examples
+    python scenarioBasicOrbit.py
+    ```
+  </Step>
+</Steps>
+
+## Build options
+
+| Option | Default | Description |
+|---|---|---|
+| `--vizInterface` | `True` | Include protobuf and ZeroMQ for Vizard connectivity. |
+| `--opNav` | `False` | Include OpenCV for visual navigation modules. |
+| `--mujoco` | `False` | Include MuJoCo physics integration (beta). |
+| `--buildProject` | `True` | Compile after generating the solution file. |
+| `--clean` | — | Delete `dist3\` for a fresh build. |
+| `--generator` | `Visual Studio 17 2022` | CMake generator string. |
+| `--pathToExternalModules` | — | Path to an external modules folder. See [Custom modules](/build/custom-modules). |
+
+## Building in Visual Studio (IDE)
+
+If you want to configure the project without compiling immediately:
+
+<Steps>
+  <Step title="Generate the solution file without building">
+    ```bash
+    python conanfile.py --buildProject False
+    ```
+  </Step>
+
+  <Step title="Open the solution">
+    Open `dist3\basilisk.sln` in Visual Studio.
+  </Step>
+
+  <Step title="Build the solution">
+    1. Change the active configuration to **Release** (not Debug) in the solution properties.
+    2. Go to **Build → Build Solution**.
+  </Step>
+</Steps>
+
+## Running tests
+
+<CodeGroup>
+
+```bash All tests
+python run_all_test.py
+```
+
+```bash Python tests only
+cd src
+pytest
+```
+
+```bash C/C++ tests only
+cd dist3
+ctest
+```
+
+</CodeGroup>

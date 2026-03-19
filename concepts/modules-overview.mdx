@@ -1,0 +1,153 @@
+---
+title: "Modules overview"
+description: "A guide to all Basilisk module categories: simulation modules for dynamics, environment, sensors, power, communication, and thermal; and FSW algorithm modules for attitude determination, guidance, control, and orbit maneuvers."
+---
+
+Basilisk ships two families of modules. **Simulation modules** (`Basilisk.simulation`) model physical spacecraft components and environments. **FSW algorithm modules** (`Basilisk.fswAlgorithms`) implement the onboard flight software that processes sensor data and commands actuators.
+
+Every module — regardless of category — connects to the rest of the simulation through typed input and output messages. You mix and match modules from both families in the same simulation.
+
+## Simulation modules
+
+<CardGroup cols={2}>
+  <Card title="Dynamics" icon="atom" href="/modules/dynamics">
+    Rigid body spacecraft, reaction wheels, thrusters, fuel tanks, hinged panels, flexible appendages, constraint effectors, and gravity gradient.
+  </Card>
+  <Card title="Environment" icon="earth-americas" href="/modules/environment">
+    Gravity (SPICE ephemeris), atmosphere models (exponential, MSIS), magnetic field (centered dipole, WMM), eclipse, albedo, solar flux, and ground locations.
+  </Card>
+  <Card title="Sensors" icon="eye" href="/modules/sensors">
+    IMU, coarse sun sensors (CSS), star trackers, magnetometers, GPS receivers, and optical sensors. All sensor modules support configurable noise.
+  </Card>
+  <Card title="Power" icon="bolt" href="/modules/power">
+    Solar panels, battery storage, power consumption tracking, and power node network modeling.
+  </Card>
+  <Card title="Communication" icon="signal" href="/modules/communication">
+    Ground station contacts, access windows, transmitters and receivers, and inter-satellite link modeling.
+  </Card>
+  <Card title="Thermal" icon="temperature-half" href="/modules/thermal">
+    Nodal thermal network modeling for spacecraft thermal management analysis.
+  </Card>
+</CardGroup>
+
+### Dynamics modules in depth
+
+The `simulation/dynamics` package contains the core mechanical simulation:
+
+<AccordionGroup>
+  <Accordion title="Spacecraft and rigid body">
+    The `spacecraft` module (`Basilisk.simulation.spacecraft`) is the central dynamics object for most simulations. It integrates the translational and rotational equations of motion and accepts effectors (forces and torques) from attached modules.
+
+    Related modules include `spacecraftSystem` for multi-body configurations, `prescribedMotion` for kinematically-driven appendages, and `spinningBodies` for rotating components.
+  </Accordion>
+  <Accordion title="Reaction wheels">
+    `reactionWheels` models reaction wheel arrays. It accepts motor torque command messages and outputs angular velocity and friction state messages. The module handles both simple wheel models and detailed jitter models including imbalance effects.
+  </Accordion>
+  <Accordion title="Thrusters">
+    The `Thrusters` module accepts on/off pulse commands and computes impulsive and continuous thrust force and torque contributions to the spacecraft dynamics.
+  </Accordion>
+  <Accordion title="Flexible structures">
+    `HingedRigidBodies`, `NHingedRigidBodies`, and `dualHingedRigidBodies` model solar panel flexing and other hinged appendages. `LinearSpringMassDamper` and `sphericalPendulum` model fuel slosh.
+  </Accordion>
+  <Accordion title="Gravity and radiation">
+    `gravityEffector` integrates SPICE-based point-mass gravity from multiple bodies. `RadiationPressure` and `facetSRPDynamicEffector` model solar radiation pressure with configurable spacecraft geometry.
+  </Accordion>
+</AccordionGroup>
+
+### Environment modules in depth
+
+<AccordionGroup>
+  <Accordion title="Ephemeris and SPICE">
+    `spiceInterface` wraps NASA NAIF SPICE to provide high-fidelity planet state data. `ephemerisConverter` converts between SPICE output and Basilisk's internal message types. `planetEphemeris` provides simple analytic planet positions.
+  </Accordion>
+  <Accordion title="Atmosphere">
+    `ExponentialAtmosphere` gives a simple density-altitude model. `MsisAtmosphere` implements the NRLMSISE-00 empirical atmospheric model for drag calculations at low Earth orbit altitudes.
+  </Accordion>
+  <Accordion title="Magnetic field">
+    `magneticFieldCenteredDipole` models Earth's field as an offset dipole. `magneticFieldWMM` uses the World Magnetic Model for higher-fidelity calculations.
+  </Accordion>
+  <Accordion title="Ground locations">
+    `groundLocation` computes access windows and range/azimuth/elevation between a spacecraft and a fixed ground site. `spacecraftLocation` does the same between two spacecraft.
+  </Accordion>
+</AccordionGroup>
+
+## FSW algorithm modules
+
+<CardGroup cols={2}>
+  <Card title="Attitude determination" icon="compass" href="/fsw/att-determination">
+    Sunline filters, coarse sun sensor (CSS) estimation, Kalman filters (MEKF, UKF), and sensor fusion for attitude estimation.
+  </Card>
+  <Card title="Attitude guidance" icon="location-crosshairs" href="/fsw/att-guidance">
+    Reference attitude generation for sun-safe pointing, nadir pointing, velocity-frame pointing, target tracking, and orbital maneuver sequences.
+  </Card>
+  <Card title="Attitude control" icon="rotate" href="/fsw/att-control">
+    MRP feedback control, rate damping, momentum dumping, thruster null-motion management, and variable-speed CMG steering laws.
+  </Card>
+  <Card title="Orbit control" icon="circle-dot" href="/fsw/orbit-control">
+    Delta-V targeting, station-keeping maneuver planning, formation flying control, and small-body proximity operations.
+  </Card>
+</CardGroup>
+
+### FSW modules in depth
+
+<AccordionGroup>
+  <Accordion title="attDetermination">
+    Modules in this package estimate the spacecraft's attitude from sensor measurements. Key modules include:
+
+    - `sunlineEKF` / `sunlineUKF` — extended and unscented Kalman filters for sunline estimation from CSS data
+    - `okeefeEKF` — O'Keefe filter for sun-heading estimation
+    - `headingSuKF` — sigma-point filter for general heading estimation
+    - `inertialUKF` — full inertial attitude UKF using star tracker and rate gyro data
+  </Accordion>
+  <Accordion title="attGuidance">
+    Guidance modules generate `AttRefMsgPayload` messages that specify the desired reference attitude, reference angular rate, and reference angular acceleration. Key modules include:
+
+    - `sunSafePoint` — points a body axis toward the sun using CSS measurements
+    - `locationPointing` — points a body axis toward a ground or celestial target
+    - `velocityPoint` — aligns a body axis with the velocity vector (nadir-pointing variant: `naivePlanetPoint`)
+    - `mrpRotation` — generates smooth MRP attitude reference maneuvers
+    - `attTrackingError` — computes the tracking error between current and reference attitude
+  </Accordion>
+  <Accordion title="attControl">
+    Attitude control modules read tracking error messages and produce torque command messages for actuators. Key modules include:
+
+    - `mrpFeedback` — nonlinear MRP-based feedback control law; optionally incorporates reaction wheel gyroscopic terms
+    - `mrpSteering` — steering law using MRP kinematics directly
+    - `rateServoFullNonlinear` — full nonlinear rate servo for reaction wheel speed management
+    - `thrForceMapping` — maps a desired torque to thruster on-time pulses
+  </Accordion>
+  <Accordion title="orbitControl">
+    Orbit control and targeting modules:
+
+    - `dvAccumulation` — integrates applied delta-V from thruster firing history
+    - `lambertSolver` — Lambert problem solver for transfer orbit design
+    - `formationBarycentricVelocity` — formation flying guidance using barycentric frame control
+    - `smallBodyWaypointFeedback` — proximity operations waypoint guidance for small body missions
+  </Accordion>
+  <Accordion title="effectorInterfaces">
+    Modules that translate high-level commands into actuator-specific commands:
+
+    - `rwMotorTorque` — distributes a desired control torque across the reaction wheel array
+    - `rwMotorVoltage` — maps wheel torque commands to motor voltage
+    - `MtbMomentumManagementSimple` — magnetorquer-based momentum dumping
+  </Accordion>
+</AccordionGroup>
+
+## Selecting modules for your simulation
+
+<Tip>
+  Start with the integrated example scenarios in `src/examples/`. Each scenario imports a specific set of modules and wires them together — reading an example that matches your application is the fastest way to identify which modules you need.
+</Tip>
+
+For a basic attitude control simulation you typically need:
+
+1. **Dynamics**: `spacecraft`, `reactionWheels`, `gravityEffector`, `spiceInterface`
+2. **Sensors**: `simpleNav` (a navigation filter or simple state reader)
+3. **Guidance**: one `attGuidance` module matching your pointing mode
+4. **Control**: `attTrackingError` + `mrpFeedback` + `rwMotorTorque`
+
+For an orbit-and-attitude simulation with power and communication tracking, add:
+
+5. **Environment**: `eclipse`, `groundLocation`
+6. **Power**: `simpleSolarPanel`, `simpleBattery`, `simplePowerSink`
+7. **Communication**: `spaceToGroundTransmitter`, `groundStation`

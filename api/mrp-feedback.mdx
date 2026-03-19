@@ -1,0 +1,140 @@
+---
+title: mrpFeedback
+description: MRP-based proportional-integral attitude feedback control law that computes a commanded body torque from attitude guidance error.
+---
+
+## Overview
+
+`mrpFeedback` implements a Modified Rodrigues Parameter (MRP) feedback control law. Given attitude guidance error from an `AttGuidMsg`, it computes a control torque about the spacecraft body frame. Two control-law variants are available via `controlLawType`. The module optionally incorporates reaction wheel momentum feedback to decouple wheel angular momentum from the attitude control.
+
+```python
+from Basilisk.fswAlgorithms import mrpFeedback
+
+controller = mrpFeedback.mrpFeedback()
+controller.ModelTag = "mrpFeedback"
+```
+
+---
+
+## Configuration parameters
+
+<ParamField path="K" type="double">
+  Proportional gain applied to the MRP attitude error [rad/s].
+
+  ```python
+  controller.K = 3.5  # [rad/s]
+  ```
+</ParamField>
+
+<ParamField path="P" type="double">
+  Rate-error feedback gain [N·m·s].
+
+  ```python
+  controller.P = 30.0  # [N*m*s]
+  ```
+</ParamField>
+
+<ParamField path="Ki" type="double">
+  Integral gain on rate error [N·m]. Set to `-1` to disable integral action.
+
+  ```python
+  controller.Ki = 0.0002  # [N*m]
+  ```
+</ParamField>
+
+<ParamField path="integralLimit" type="double">
+  Anti-windup saturation limit on the integral state [N·m].
+
+  ```python
+  controller.integralLimit = 0.1  # [N*m]
+  ```
+</ParamField>
+
+<ParamField path="controlLawType" type="int">
+  Selects between the two available control law formulations. `0` is the default; consult the module documentation for the analytical differences.
+</ParamField>
+
+<ParamField path="knownTorquePntB_B" type="double[3]">
+  Known external torque about body point B in the body frame [N·m]. Used as a feedforward term.
+
+  ```python
+  controller.knownTorquePntB_B = [0.0, 0.0, 0.0]  # [N*m]
+  ```
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="guidInMsg" type="AttGuidMsg_C">
+  Attitude guidance input message. Provides the MRP attitude error `sigma_BR`, rate error `omega_BR_B`, reference rate `omega_RN_B`, and reference rate derivative `domega_RN_B`.
+
+  ```python
+  controller.guidInMsg.subscribeTo(attGuidMsg)
+  ```
+</ParamField>
+
+<ParamField path="vehConfigInMsg" type="VehicleConfigMsg_C">
+  Vehicle configuration message containing the spacecraft inertia tensor `ISCPntB_B`.
+
+  ```python
+  controller.vehConfigInMsg.subscribeTo(vehConfigMsg)
+  ```
+</ParamField>
+
+<ParamField path="rwSpeedsInMsg" type="RWSpeedMsg_C">
+  (Optional) Reaction wheel speed array. Used to compute wheel angular momentum feedback. Connect when RWs are present.
+
+  ```python
+  controller.rwSpeedsInMsg.subscribeTo(rwStateEffector.rwSpeedOutMsg)
+  ```
+</ParamField>
+
+<ParamField path="rwParamsInMsg" type="RWArrayConfigMsg_C">
+  (Optional) Reaction wheel configuration parameters. Required when `rwSpeedsInMsg` is connected.
+</ParamField>
+
+<ParamField path="rwAvailInMsg" type="RWAvailabilityMsg_C">
+  (Optional) RW availability flags to exclude failed wheels from the momentum computation.
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="cmdTorqueOutMsg" type="CmdTorqueBodyMsg_C">
+  Commanded spacecraft control torque [N·m] in the body frame.
+</ResponseField>
+
+<ResponseField name="intFeedbackTorqueOutMsg" type="CmdTorqueBodyMsg_C">
+  Integral-feedback component of the control torque [N·m] in the body frame (useful for diagnostics).
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.fswAlgorithms import mrpFeedback
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+scSim.CreateNewProcess("fswProc")
+scSim.CreateNewTask("fswTask", macros.sec2nano(0.5))
+
+controller = mrpFeedback.mrpFeedback()
+controller.ModelTag      = "mrpFeedback"
+controller.K             = 3.5      # [rad/s]
+controller.P             = 30.0     # [N*m*s]
+controller.Ki            = -1.0     # integral disabled
+controller.integralLimit = 0.1      # [N*m]
+
+controller.guidInMsg.subscribeTo(attGuidMsg)
+controller.vehConfigInMsg.subscribeTo(vehConfigMsg)
+
+# Optional RW feedback
+controller.rwSpeedsInMsg.subscribeTo(rwStateEffector.rwSpeedOutMsg)
+controller.rwParamsInMsg.subscribeTo(rwConfigMsg)
+
+scSim.AddModelToTask("fswTask", controller)
+```

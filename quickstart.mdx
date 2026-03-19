@@ -1,80 +1,230 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Set up a spacecraft in low Earth orbit and run your first Basilisk simulation in minutes."
 ---
 
-## Get started in three steps
+This guide walks you through the canonical `scenarioBasicOrbit` example: a spacecraft propagating around Earth using point-mass gravity. By the end you will have a working simulation that records position and velocity, then plots the orbit.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Install Basilisk and download the example scripts:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<CodeGroup>
 
-### Step 2: Deploy your changes
+```bash Install Basilisk
+pip install bsk
+```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+```bash Download examples
+bskExamples
+```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+</CodeGroup>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+The `bskExamples` command copies the `examples/` folder into your current working directory. Work from this local copy — do not edit files inside the installed package.
 
-### Step 3: Go live
+<Tip>
+  Run `bskLargeData` once after installing to pre-download gravity model and ephemeris files, so the simulation does not fetch them on first run.
+</Tip>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+---
+
+## Build the simulation
+
+<Steps>
+
+<Step title="Import modules">
+
+Every Basilisk simulation starts with the same set of imports. The `spacecraft` module provides the 6-DOF dynamics model; the utilities supply the simulation container, unit converters, and gravity body factories.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+from Basilisk.simulation import spacecraft
+from Basilisk.utilities import (
+    SimulationBaseClass,
+    macros,
+    orbitalMotion,
+    simIncludeGravBody,
+    unitTestSupport,
+)
+```
+
+</Step>
+
+<Step title="Create the simulation container">
+
+`SimBaseClass` is the top-level container for every Basilisk simulation. All processes, tasks, and modules attach to this object.
+
+```python
+scSim = SimulationBaseClass.SimBaseClass()
+
+# Optional: display a progress bar in the terminal
+scSim.SetProgressBar(True)
+```
+
+</Step>
+
+<Step title="Create a process and add a dynamics task">
+
+Basilisk organizes execution into **processes** (parallel execution groups) and **tasks** (ordered lists of modules within a process). The integration step size is set here in nanoseconds.
+
+```python
+simProcessName = "simProcess"
+simTaskName = "simTask"
+
+dynProcess = scSim.CreateNewProcess(simProcessName)
+
+simulationTimeStep = macros.sec2nano(10.0)  # 10-second integration step
+dynProcess.addTask(scSim.CreateNewTask(simTaskName, simulationTimeStep))
+```
+
+</Step>
+
+<Step title="Set up the spacecraft">
+
+Instantiate a `Spacecraft` module and add it to the dynamics task. The `ModelTag` is a human-readable label used in logging and Vizard visualization.
+
+```python
+scObject = spacecraft.Spacecraft()
+scObject.ModelTag = "bsk-Sat"
+
+scSim.AddModelToTask(simTaskName, scObject)
+```
+
+</Step>
+
+<Step title="Add a gravity body">
+
+Use `gravBodyFactory` to create a gravitational body and attach it to the spacecraft. Setting `isCentralBody = True` marks Earth as the primary attractor.
+
+```python
+gravFactory = simIncludeGravBody.gravBodyFactory()
+
+earth = gravFactory.createEarth()
+earth.isCentralBody = True
+
+gravFactory.addBodiesTo(scObject)
+
+mu = earth.mu  # gravitational parameter [m^3/s^2]
+```
+
+<Note>
+  To simulate Mars instead, call `gravFactory.createMarsBarycenter()` and set `isCentralBody = True` on that object. To add spherical harmonics, call `planet.useSphericalHarmonicsGravityModel(path, degree)` before connecting the factory to the spacecraft.
+</Note>
+
+</Step>
+
+<Step title="Set initial orbit conditions">
+
+Define a Low Earth Orbit (LEO) using classical orbital elements, then convert to inertial position and velocity vectors to initialize the spacecraft state.
+
+```python
+oe = orbitalMotion.ClassicElements()
+rLEO = 7000.0e3  # semi-major axis [m], ~7000 km
+
+oe.a = rLEO
+oe.e = 0.0001         # near-circular
+oe.i = 33.3 * macros.D2R   # inclination [rad]
+oe.Omega = 48.2 * macros.D2R  # RAAN [rad]
+oe.omega = 347.8 * macros.D2R  # argument of perigee [rad]
+oe.f = 85.3 * macros.D2R      # true anomaly [rad]
+
+rN, vN = orbitalMotion.elem2rv(mu, oe)
+
+scObject.hub.r_CN_NInit = rN  # inertial position [m]
+scObject.hub.v_CN_NInit = vN  # inertial velocity [m/s]
+```
+
+</Step>
+
+<Step title="Set simulation time and configure data logging">
+
+Compute the orbital period and run for 75% of one orbit. Attach a recorder to the spacecraft's state output message to capture position and velocity at regular intervals.
+
+```python
+n = np.sqrt(mu / oe.a**3)          # mean motion [rad/s]
+P = 2.0 * np.pi / n                # orbital period [s]
+simulationTime = macros.sec2nano(0.75 * P)
+
+numDataPoints = 100
+samplingTime = unitTestSupport.samplingTime(
+    simulationTime, simulationTimeStep, numDataPoints
+)
+
+dataRec = scObject.scStateOutMsg.recorder(samplingTime)
+scSim.AddModelToTask(simTaskName, dataRec)
+```
+
+</Step>
+
+<Step title="Initialize and run the simulation">
+
+`InitializeSimulation` runs `self_init()` and `reset()` on every module. `ConfigureStopTime` and `ExecuteSimulation` advance the simulation to the specified end time.
+
+```python
+scSim.InitializeSimulation()
+scSim.ConfigureStopTime(simulationTime)
+scSim.ExecuteSimulation()
+```
+
+</Step>
+
+<Step title="Retrieve and plot results">
+
+Access the recorded data directly from the recorder object. Times are in nanoseconds; convert using `macros.NANO2SEC`.
+
+```python
+posData = dataRec.r_BN_N   # inertial position [m], shape (N, 3)
+velData = dataRec.v_BN_N   # inertial velocity [m/s], shape (N, 3)
+timeAxis = dataRec.times()  # time stamps [ns]
+
+# Plot inertial position components
+plt.figure(1)
+for idx in range(3):
+    plt.plot(
+        timeAxis * macros.NANO2SEC / P,
+        posData[:, idx] / 1000.0,
+        label=f"$r_{{BN,{idx}}}$",
+    )
+plt.xlabel("Time [orbits]")
+plt.ylabel("Inertial Position [km]")
+plt.legend()
+plt.show()
+```
+
+</Step>
+
+</Steps>
+
+---
+
+## Run the complete example
+
+After downloading the examples with `bskExamples`, run the full scenario directly:
+
+```bash
+python scenarioBasicOrbit.py
+```
+
+The script accepts parameters for orbit type (`LEO`, `GEO`, `GTO`), planet (`Earth`, `Mars`), and whether to enable spherical harmonic gravity. These are set at the bottom of the file under the `if __name__ == "__main__":` block.
+
+---
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Core concepts" icon="book" href="/concepts/architecture">
+    Learn how processes, tasks, and message-passing work together.
+  </Card>
+  <Card title="Attitude feedback tutorial" icon="satellite" href="/examples/attitude-feedback">
+    Add a 3-DOF attitude controller to the spacecraft.
+  </Card>
+  <Card title="Vizard visualization" icon="cube" href="/vizard/overview">
+    Connect the 3D Vizard application to view your simulation live.
+  </Card>
+  <Card title="Build from source" icon="wrench" href="/build/overview">
+    Link custom C++ modules or enable optional build features.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

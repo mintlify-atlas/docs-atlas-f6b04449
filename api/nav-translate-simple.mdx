@@ -1,0 +1,156 @@
+---
+title: navAggregate (navTransSimple)
+description: Navigation message aggregator that blends multiple attitude and translational navigation messages into a single output, selecting which source to use for each navigation quantity.
+---
+
+## Overview
+
+The navigation aggregate module (`navAggregate`) combines up to `MAX_AGG_NAV_MSG` (10) attitude navigation messages and up to 10 translational navigation messages into a single `NavAttMsg` and `NavTransMsg` output. You select the source index for each navigation quantity independently, which lets you pick the best sensor for position, velocity, attitude, rate, and accumulated delta-v separately.
+
+> **Note:** The assignment in the task description refers to this module as `navTransSimple`. In the Basilisk source tree the module is located at `src/fswAlgorithms/transDetermination/navAggregate` and its C-level prefix is `aggregateNav`.
+
+```python
+from Basilisk.fswAlgorithms import navAggregate
+
+nav = navAggregate.NavAggregateData()
+```
+
+---
+
+## Configuration parameters
+
+### Source-selection indices
+
+Each index selects which input slot (0-based) provides that quantity to the output message.
+
+<ParamField path="attIdx" type="uint32_t">
+  Index of the input `NavAttMsg` to use for the inertial MRP attitude.
+
+  ```python
+  nav.attIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="rateIdx" type="uint32_t">
+  Index of the input `NavAttMsg` to use for the angular-rate component.
+
+  ```python
+  nav.rateIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="posIdx" type="uint32_t">
+  Index of the input `NavTransMsg` to use for inertial position.
+
+  ```python
+  nav.posIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="velIdx" type="uint32_t">
+  Index of the input `NavTransMsg` to use for inertial velocity.
+
+  ```python
+  nav.velIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="dvIdx" type="uint32_t">
+  Index of the input `NavTransMsg` to use for accumulated delta-v.
+
+  ```python
+  nav.dvIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="sunIdx" type="uint32_t">
+  Index of the input `NavAttMsg` to use for the sun-pointing vector.
+
+  ```python
+  nav.sunIdx = 0
+  ```
+</ParamField>
+
+<ParamField path="attTimeIdx" type="uint32_t">
+  Index of the attitude message whose timestamp stamps the attitude output.
+</ParamField>
+
+<ParamField path="transTimeIdx" type="uint32_t">
+  Index of the translational message whose timestamp stamps the translational output.
+</ParamField>
+
+### Message counts
+
+<ParamField path="attMsgCount" type="uint32_t">
+  Total number of attitude navigation input messages connected (max 10).
+</ParamField>
+
+<ParamField path="transMsgCount" type="uint32_t">
+  Total number of translational navigation input messages connected (max 10).
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="attMsgs[i].navAttInMsg" type="NavAttMsg_C">
+  Attitude navigation input slot `i`. Carries inertial attitude (MRP), body angular rate, and sun direction in body frame.
+
+  ```python
+  nav.attMsgs[0].navAttInMsg.subscribeTo(attNavMsg)
+  ```
+</ParamField>
+
+<ParamField path="transMsgs[i].navTransInMsg" type="NavTransMsg_C">
+  Translational navigation input slot `i`. Carries inertial position, velocity, and accumulated delta-v.
+
+  ```python
+  nav.transMsgs[0].navTransInMsg.subscribeTo(transNavMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="navAttOutMsg" type="NavAttMsg_C">
+  Blended attitude navigation output. Contains MRP attitude, angular rate, and sun vector assembled from the selected source slots.
+</ResponseField>
+
+<ResponseField name="navTransOutMsg" type="NavTransMsg_C">
+  Blended translational navigation output. Contains position, velocity, and accumulated delta-v assembled from the selected source slots.
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.fswAlgorithms import navAggregate
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+scSim.CreateNewProcess("fswProc")
+scSim.CreateNewTask("fswTask", macros.sec2nano(0.5))
+
+nav = navAggregate.NavAggregateData()
+nav.ModelTag      = "navAggregate"
+
+# Connect one attitude and one translational nav message
+nav.attMsgs[0].navAttInMsg.subscribeTo(attNavMsg)
+nav.transMsgs[0].navTransInMsg.subscribeTo(transNavMsg)
+nav.attMsgCount   = 1
+nav.transMsgCount = 1
+
+# Use slot 0 for all quantities
+nav.attIdx  = 0
+nav.rateIdx = 0
+nav.posIdx  = 0
+nav.velIdx  = 0
+nav.dvIdx   = 0
+nav.sunIdx  = 0
+nav.attTimeIdx   = 0
+nav.transTimeIdx = 0
+
+scSim.AddModelToTask("fswTask", nav)
+```

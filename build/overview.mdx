@@ -1,0 +1,92 @@
+---
+title: Building from source
+description: When to build Basilisk from source, what you need, and links to platform-specific setup guides.
+---
+
+The precompiled Basilisk package on PyPI is sufficient for most users. Build from source when you need to:
+
+- **Create custom C++ modules** — the PyPI wheels do not support linking external C++ modules. Building from source is the only way to integrate your own modules into a Basilisk simulation.
+- **Enable optional subsystems** — `opNav` (OpenCV-based visual navigation) and `mujoco` physics are disabled in the standard wheel and must be toggled on at build time.
+- **Debug or modify Basilisk internals** — access to the full source tree, IDE project files, and C/C++ debug symbols.
+- **Contribute to the repository** — all development work requires a local source build.
+
+<Note>
+  If none of the above apply to you, install Basilisk with `pip install bsk` and skip this section entirely.
+</Note>
+
+## Prerequisites
+
+All platforms require the following tools before you run the build. The versions listed here are the ranges validated by the Basilisk CI pipeline.
+
+| Tool | Version range | Notes |
+|---|---|---|
+| **Python** | 3.9 – 3.14 | Python 3.8 is deprecated and will be removed April 2026. Use a 64-bit installer. |
+| **CMake** | 3.26 – 4.0 | Installed automatically via `pip` from `requirements_dev.txt`. |
+| **Conan** | 2.0.5 – 2.23.0 | Package manager used to fetch and compile C++ dependencies. Installed via `pip`. |
+| **SWIG** | 4.2.1 – 4.3.1 | Generates Python bindings for C/C++ modules. Installed via `pip`. |
+| **C++ compiler** | Platform-dependent | Xcode on macOS, GCC on Linux, Visual Studio 17 2022 on Windows. |
+
+CMake, Conan, and SWIG are all installed automatically when you run:
+
+```bash
+pip install -r requirements_dev.txt
+```
+
+You do not need to install them separately.
+
+## Python runtime dependencies
+
+The following packages are installed automatically when you build Basilisk:
+
+```text
+pandas>=2.0.3,<=2.3.3
+matplotlib>=3.7.5,<=3.10.7
+numpy>=1.24.4,<2.4.0
+colorama==0.4.6
+tqdm==4.67.1
+pillow>=10.4.0,<=12.0.0
+requests>=2.32.3,<=2.32.5
+bokeh>=3.1.1,<=3.8.1
+protobuf>=5.29.4,<=6.33.1
+pooch>=1.7.0,<1.9
+sgp4==2.23
+```
+
+## How the build works
+
+The entry point for every build is `conanfile.py` in the Basilisk root directory. Running it:
+
+1. Fetches and compiles C++ dependencies with Conan (protobuf, ZeroMQ, OpenCV if requested, etc.).
+2. Generates an IDE project or makefile for your platform inside the `dist3/` folder.
+3. Compiles the project unless you pass `--buildProject False`.
+
+```bash
+python3 conanfile.py
+```
+
+See the platform-specific guides below for the exact steps on your operating system.
+
+## Platform guides
+
+<CardGroup cols={3}>
+  <Card title="macOS" icon="apple" href="/build/macos">
+    Xcode, Homebrew, and Apple Silicon instructions.
+  </Card>
+  <Card title="Linux" icon="linux" href="/build/linux">
+    Debian/Ubuntu and Fedora setup.
+  </Card>
+  <Card title="Windows" icon="windows" href="/build/windows">
+    Visual Studio 2022 and PowerShell setup.
+  </Card>
+</CardGroup>
+
+## Other topics
+
+<CardGroup cols={2}>
+  <Card title="Custom modules" icon="puzzle" href="/build/custom-modules">
+    Build external C++ modules alongside Basilisk.
+  </Card>
+  <Card title="Containers" icon="docker" href="/build/containers">
+    Pull and run the official Docker image.
+  </Card>
+</CardGroup>

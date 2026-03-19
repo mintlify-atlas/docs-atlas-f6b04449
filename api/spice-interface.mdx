@@ -1,0 +1,151 @@
+---
+title: SpiceInterface
+description: SPICE ephemeris interface module that provides inertial positions, velocities, and attitude data for solar-system bodies and spacecraft from JPL NAIF SPICE kernels.
+---
+
+## Overview
+
+`SpiceInterface` wraps the NASA NAIF CSPICE library and updates a set of output messages with planet and spacecraft states at each simulation time step. It reads UTC epoch, loads kernel files, and writes `SpicePlanetStateMsgPayload` and `SCStatesMsgPayload` messages consumed by other modules.
+
+```python
+from Basilisk.simulation import spiceInterface
+from Basilisk import __path__ as bskPath
+
+spiceObject = spiceInterface.SpiceInterface()
+spiceObject.ModelTag = "SpiceObject"
+```
+
+---
+
+## Configuration parameters
+
+<ParamField path="SPICEDataPath" type="str">
+  Path to the directory containing SPICE kernel files (`.bsp`, `.tls`, `.pck`, etc.).
+
+  ```python
+  spiceObject.SPICEDataPath = bskPath[0] + "/supportData/EphemerisData/"
+  ```
+</ParamField>
+
+<ParamField path="UTCCalInit" type="str">
+  UTC calendar date-time string that sets the simulation epoch.
+
+  ```python
+  spiceObject.UTCCalInit = "2021 MAY 04 07:47:48.965 (UTC)"
+  ```
+</ParamField>
+
+<ParamField path="referenceBase" type="str">
+  SPICE reference frame name for all output state vectors (e.g., `"J2000"`).
+
+  ```python
+  spiceObject.referenceBase = "J2000"
+  ```
+</ParamField>
+
+<ParamField path="zeroBase" type="str">
+  SPICE body name used as the origin for position vectors (e.g., `"Earth"`).
+
+  ```python
+  spiceObject.zeroBase = "Earth"
+  ```
+</ParamField>
+
+<ParamField path="timeOutPicture" type="str">
+  Optional SPICE time-format picture string for `getCurrentTimeString()`. When empty the default SPICE format is used.
+</ParamField>
+
+---
+
+## Kernel management
+
+<ParamField path="addKernelPath(kernelPath)" type="method">
+  Registers a single kernel file by absolute or relative path. Call before `InitializeSimulation()`.
+
+  ```python
+  spiceObject.addKernelPath("/path/to/de430.bsp")
+  ```
+</ParamField>
+
+<ParamField path="addKernelPaths(kernelPaths)" type="method">
+  Registers a list of kernel paths at once.
+
+  ```python
+  spiceObject.addKernelPaths(["/path/de430.bsp", "/path/naif0012.tls"])
+  ```
+</ParamField>
+
+<ParamField path="clearKernelPaths()" type="method">
+  Clears the configured kernel list without unloading already-loaded kernels.
+</ParamField>
+
+<ParamField path="addPlanetNames(planetNames)" type="method">
+  Specifies which planets to query from SPICE. Each name must be a valid SPICE body name.
+
+  ```python
+  spiceObject.addPlanetNames(["earth", "sun", "mars barycenter"])
+  ```
+</ParamField>
+
+<ParamField path="addSpacecraftNames(spacecraftNames)" type="method">
+  Specifies which spacecraft SPICE IDs to query.
+
+  ```python
+  spiceObject.addSpacecraftNames(["-143"])  # MRO SPICE ID
+  ```
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="epochInMsg" type="ReadFunctor<EpochMsgPayload>">
+  (Optional) Subscribe to override the epoch set by `UTCCalInit` at runtime.
+
+  ```python
+  spiceObject.epochInMsg.subscribeTo(epochMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="spiceTimeOutMsg" type="SpiceTimeMsgPayload">
+  Current SPICE time (J2000, Julian date, GPS week/seconds).
+</ResponseField>
+
+<ResponseField name="planetStateOutMsgs" type="vector<SpicePlanetStateMsgPayload>">
+  One message per body added via `addPlanetNames()`, carrying inertial position, velocity, and rotation matrix.
+</ResponseField>
+
+<ResponseField name="scStateOutMsgs" type="vector<SCStatesMsgPayload>">
+  One message per body added via `addSpacecraftNames()`, carrying inertial position and velocity.
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.simulation import spiceInterface
+from Basilisk import __path__ as bskPath
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+proc  = scSim.CreateNewProcess("spiceProc")
+scSim.CreateNewTask("spiceTask", macros.sec2nano(1.0))
+
+spiceObject = spiceInterface.SpiceInterface()
+spiceObject.ModelTag    = "SpiceObject"
+spiceObject.SPICEDataPath = bskPath[0] + "/supportData/EphemerisData/"
+spiceObject.UTCCalInit  = "2021 MAY 04 07:47:48.965 (UTC)"
+spiceObject.referenceBase = "J2000"
+spiceObject.zeroBase    = "Earth"
+spiceObject.addPlanetNames(["earth", "sun"])
+
+scSim.AddModelToTask("spiceTask", spiceObject)
+scSim.InitializeSimulation()
+scSim.ConfigureStopTime(macros.sec2nano(3600.0))
+scSim.ExecuteSimulation()
+```

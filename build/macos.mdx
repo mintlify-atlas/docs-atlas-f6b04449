@@ -1,0 +1,195 @@
+---
+title: Build on macOS
+description: Step-by-step instructions for building Basilisk from source on macOS, including Apple Silicon support.
+---
+
+These instructions cover a clean macOS setup. Basilisk supports Python 3.9 – 3.14 on both Intel and Apple Silicon (M-series) Macs.
+
+<Note>
+  If you have an M-series Mac, download a Python build that targets the ARM64 architecture. The [python.org](https://python.org) installer provides Universal binaries for Python 3.9 and later.
+</Note>
+
+## Required tools
+
+<Steps>
+  <Step title="Install Xcode">
+    Download [Xcode](https://itunes.apple.com/us/app/xcode/id497799835?mt=12) from the Mac App Store. After the download finishes, launch Xcode once to let it complete the component installation, then install the command-line tools:
+
+    ```bash
+    xcode-select --install
+    ```
+  </Step>
+
+  <Step title="Install Python 3">
+    Download and run the macOS installer from [python.org](https://python.org). This configures your system for Python 3 and can be upgraded by downloading a newer installer later.
+
+    Alternatively, use Homebrew:
+
+    ```bash
+    brew install python3
+    ```
+
+    Confirm the installation:
+
+    ```bash
+    python3 --version
+    ```
+  </Step>
+
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/AVSLab/basilisk.git
+    cd basilisk
+    ```
+  </Step>
+
+  <Step title="Create a virtual environment">
+    A virtual environment isolates Basilisk's dependencies from the rest of your system.
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    ```
+
+    Your prompt will show `(.venv)` when the environment is active. To deactivate it later:
+
+    ```bash
+    deactivate
+    ```
+  </Step>
+
+  <Step title="Install build dependencies">
+    This installs CMake, Conan, SWIG, and other build tools:
+
+    ```bash
+    pip3 install -r requirements_dev.txt
+    ```
+
+    Conan repository configuration is handled automatically by `conanfile.py`.
+  </Step>
+
+  <Step title="Build Basilisk">
+    From the Basilisk root directory, run:
+
+    ```bash
+    python3 conanfile.py
+    ```
+
+    This fetches C++ dependencies, generates an Xcode project inside `dist3/`, and compiles the project. A first build typically takes 15–30 minutes depending on your hardware and the options you enable.
+
+    <Warning>
+      The default build type is Release. When you open the project in Xcode, build using **Product → Build For → Profiling** to stay in Release mode. Using the regular **Build** action builds for Debug, which will fail to find the Conan-installed Release libraries.
+    </Warning>
+  </Step>
+
+  <Step title="Verify the build">
+    Run one of the example scripts to confirm everything works:
+
+    ```bash
+    cd examples
+    python3 scenarioBasicOrbit.py
+    ```
+  </Step>
+</Steps>
+
+## Build options
+
+Pass options to `conanfile.py` to customize the build:
+
+| Option | Default | Description |
+|---|---|---|
+| `--vizInterface` | `True` | Include protobuf and ZeroMQ for Vizard connectivity. |
+| `--opNav` | `False` | Include OpenCV for visual navigation modules. |
+| `--mujoco` | `False` | Include MuJoCo physics integration (beta). |
+| `--buildProject` | `True` | Compile after generating the project file. |
+| `--buildType` | `Release` | `Release` or `Debug`. |
+| `--clean` | — | Delete `dist3/` before configuring for a fresh build. |
+| `--pathToExternalModules` | — | Path to an external modules folder. See [Custom modules](/build/custom-modules). |
+
+Example — build with `opNav`, no Vizard, and a clean distribution folder:
+
+```bash
+python3 conanfile.py --clean --opNav True --vizInterface False
+```
+
+## Building in Xcode (IDE)
+
+If you want to configure the project without compiling immediately — useful during development — disable the automatic build step:
+
+```bash
+python3 conanfile.py --buildProject False
+```
+
+Then open `dist3/basilisk.xcodeproj` in Xcode. Set the active scheme to **ALL_BUILD**, and build with **Product → Build For → Profiling**.
+
+## Speeding up builds with sccache
+
+`sccache` caches compiled C++ object files, dramatically reducing clean-build times.
+
+```bash
+brew install sccache
+```
+
+Set these environment variables before building:
+
+```bash
+export CMAKE_C_COMPILER_LAUNCHER=sccache
+export CMAKE_CXX_COMPILER_LAUNCHER=sccache
+```
+
+Check cache statistics after a build:
+
+```bash
+sccache --show-stats
+```
+
+## Running tests
+
+<CodeGroup>
+
+```bash All tests
+python run_all_test.py
+```
+
+```bash Python tests only
+cd src
+pytest
+```
+
+```bash C/C++ tests only
+ctest -C Release -C dist3
+```
+
+</CodeGroup>
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="CMake can't find the compiler tools">
+    Run:
+
+    ```bash
+    xcode-select -p
+    ```
+
+    The output should be `/Applications/Xcode.app/Contents/Developer`. If you see `/Library/Developer/CommandLineTools` or another path, reset the developer directory:
+
+    ```bash
+    sudo xcode-select --reset
+    ```
+
+    Clear the CMake cache (delete `dist3/`) and run `python3 conanfile.py` again.
+  </Accordion>
+
+  <Accordion title="Build fails after a macOS system update">
+    A macOS update can invalidate the compiler path or invalidate cached build artifacts. Perform a clean build:
+
+    ```bash
+    python3 conanfile.py --clean
+    ```
+  </Accordion>
+
+  <Accordion title="Problems cloning to a specific directory">
+    Clone the repository into the default directory first, then move the folder to your preferred location after cloning completes.
+  </Accordion>
+</AccordionGroup>

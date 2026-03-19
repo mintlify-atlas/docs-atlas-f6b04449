@@ -1,0 +1,123 @@
+---
+title: Custom C++ modules
+description: How to create, structure, and build external C++ modules that integrate with a Basilisk simulation.
+---
+
+Buildling custom C++ modules requires building Basilisk from source. The PyPI wheels do not support linking external modules. See [Building from source](/build/overview) to get started.
+
+Keep your custom code outside the official Basilisk source tree. This lets you update Basilisk independently without losing your customizations and makes it easier to track your own changes in a separate repository.
+
+Starting with Basilisk 2.0, the build system accepts a single external folder containing any number of custom modules and message definitions. The resulting build product contains both the official Basilisk modules and your custom modules.
+
+<Note>
+  The conventions for writing Basilisk modules — naming, SWIG interface files, CMakeLists layout — apply equally to external modules. See the module authoring documentation for details.
+</Note>
+
+## Directory structure
+
+Your external folder must follow a specific layout. The top-level folder can have any name; the sub-folder names are fixed.
+
+```text
+External/                         <- top-level folder (any name)
+├── ExternalModules/              <- required, must be named exactly this
+│   ├── _GeneralModuleFiles/      <- optional shared source files
+│   │   └── sharedHelper.cpp
+│   ├── myCustomModule/           <- one sub-folder per module
+│   │   ├── myCustomModule.cpp
+│   │   ├── myCustomModule.h
+│   │   ├── myCustomModule.i
+│   │   └── CMakeLists.txt
+│   └── anotherModule/
+│       └── ...
+├── msgPayloadDefC/               <- optional custom C message headers
+│   └── myCustomMsgPayload.h
+└── msgPayloadDefCpp/             <- optional custom C++ message headers
+    └── myCustomCppMsgPayload.h
+```
+
+### Folder descriptions
+
+| Folder | Required | Description |
+|---|---|---|
+| `ExternalModules/` | Yes | Contains one sub-folder per custom module. |
+| `ExternalModules/_GeneralModuleFiles/` | No | Shared source files used by multiple modules. All files must be placed directly in this folder — sub-folders are not supported. |
+| `msgPayloadDefC/` | No | Custom C message header files. Follow the naming convention `<MessageType>MsgPayload.h`. |
+| `msgPayloadDefCpp/` | No | Custom C++ message header files. Same naming convention as C headers. |
+
+## Build with external modules
+
+Pass the path to your external folder with `--pathToExternalModules`. Both absolute and relative paths are accepted.
+
+Assuming your `External` folder is located next to the Basilisk source directory:
+
+```bash
+python3 conanfile.py --clean --pathToExternalModules ../External
+```
+
+The build system integrates your modules and generates a project file that includes both official Basilisk components and your external modules. In the IDE, your modules appear under an `ExternalModules` group. Custom message types are merged with the core BSK messages under `architecture/msgPayloadDefC` and `architecture/msgPayloadDefCpp`.
+
+<Warning>
+  On Windows, the external modules folder must be on the same drive as the Basilisk source directory.
+</Warning>
+
+## Import custom modules in Python
+
+Custom modules are built into the `Basilisk.ExternalModules` Python package. To use a module named `customCppModule` in a simulation script:
+
+```python
+from Basilisk.ExternalModules import customCppModule
+```
+
+## Full build example
+
+The following is a complete workflow for building Basilisk with an external module folder:
+
+<Steps>
+  <Step title="Create your external folder structure">
+    ```bash
+    mkdir -p ../External/ExternalModules/myModule
+    mkdir -p ../External/msgPayloadDefC
+    ```
+  </Step>
+
+  <Step title="Write your module files">
+    Add your `.cpp`, `.h`, `.i`, and `CMakeLists.txt` files inside `../External/ExternalModules/myModule/`.
+  </Step>
+
+  <Step title="Build Basilisk with the external folder">
+    ```bash
+    python3 conanfile.py --clean --pathToExternalModules ../External
+    ```
+  </Step>
+
+  <Step title="Import the module in your simulation">
+    ```python
+    from Basilisk.ExternalModules import myModule
+    ```
+  </Step>
+</Steps>
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="Can I store the external folder on a different drive?">
+    On Linux and macOS, yes. On Windows, the external folder must be on the same drive as the Basilisk source directory.
+  </Accordion>
+
+  <Accordion title="Can I rename the ExternalModules sub-folder?">
+    No. The key sub-folder names (`ExternalModules`, `_GeneralModuleFiles`, `msgPayloadDefC`, `msgPayloadDefCpp`) are fixed and cannot be changed. If you rename them, you must write your own CMake file.
+  </Accordion>
+
+  <Accordion title="Do I need to re-run conanfile.py after every code change?">
+    Only if you add new message definitions or new source files that affect the auto-generated messaging layer. For iterative changes to existing module code, use an incremental build from the `dist3/` folder after the initial configure step.
+
+    ```bash
+    # Configure once
+    python3 conanfile.py --buildProject False --pathToExternalModules ../External
+
+    # Then build incrementally (Linux/macOS)
+    cd dist3
+    make -j5
+    ```
+  </Accordion>
+</AccordionGroup>

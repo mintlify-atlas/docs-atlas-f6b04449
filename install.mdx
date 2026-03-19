@@ -1,0 +1,120 @@
+---
+title: "Installation"
+description: "Install Basilisk via PyPI, Docker, or build from source on macOS, Linux, and Windows."
+---
+
+## Install from PyPI
+
+The fastest way to get Basilisk is the prebuilt wheel from PyPI. It includes all standard build options — optical navigation and MuJoCo dynamics — and works on all supported platforms.
+
+<CodeGroup>
+
+```bash pip
+pip install bsk
+```
+
+```bash uv
+uv pip install bsk
+```
+
+</CodeGroup>
+
+To install a specific version:
+
+```bash
+pip install bsk==2.9.0
+```
+
+<Note>
+  The prebuilt wheel does **not** support linking external C++ modules. If you need to link custom C++ code, you must [build from source](/build/overview).
+</Note>
+
+## Supported platforms
+
+Prebuilt wheels are available for **Python 3.9–3.14** on the following platforms:
+
+| Platform | Architecture |
+|----------|-------------|
+| Windows 10/11 | x86\_64 |
+| macOS 11+ | Apple Silicon (arm64) |
+| Linux (manylinux 2.28+) | x86\_64, aarch64 |
+
+Wheels are built as ABI3 packages, so a single wheel covers multiple Python minor versions within the supported range.
+
+<Note>
+  On unsupported systems or Python versions, `pip` will download the source archive (`.tar.gz`) and build Basilisk locally. This requires a C++ compiler toolchain and standard build tools.
+</Note>
+
+## Download examples
+
+If you installed Basilisk from PyPI, the example scripts are not included in the wheel. Run the following command to download a copy of all examples into your current directory:
+
+```bash
+bskExamples
+```
+
+This places the `examples/` folder in your working directory. Make a copy of the scripts before editing them so you preserve the originals.
+
+## Download large data files
+
+To keep the wheel size small, large support data files (e.g., gravity models, ephemeris data) are not bundled. They are fetched automatically on demand via [`pooch`](https://www.fatiando.org/pooch/) the first time a script needs them.
+
+To download all large data files at once, run:
+
+```bash
+bskLargeData
+```
+
+<Tip>
+  Run `bskLargeData` before working offline or in environments without internet access to ensure all data is cached locally.
+</Tip>
+
+## Docker / containers
+
+Basilisk publishes multi-architecture container images (`linux/amd64`, `linux/arm64`) to the GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/avslab/basilisk:latest
+```
+
+Pull a specific version tag for reproducible environments:
+
+```bash
+docker pull ghcr.io/avslab/basilisk:v2.9.0
+```
+
+Run a quick import check:
+
+```bash
+docker run --rm ghcr.io/avslab/basilisk:latest
+```
+
+Open an interactive shell:
+
+```bash
+docker run --rm -it ghcr.io/avslab/basilisk:latest bash
+```
+
+See the [containers guide](/build/containers) for port forwarding options (Vizard, Bokeh) and instructions for building a local image.
+
+## Build from source
+
+Building from source is required if you want to:
+
+- Link external C++ modules into Basilisk
+- Exclude unused features to reduce install size
+- Customize CMake or Conan build options
+
+See [Building from source](/build/overview) for full instructions, or jump directly to your platform:
+
+<CardGroup cols={3}>
+  <Card title="macOS" icon="apple" href="/build/macos">
+    Set up a macOS development environment.
+  </Card>
+  <Card title="Linux" icon="linux" href="/build/linux">
+    Set up a Linux development environment.
+  </Card>
+  <Card title="Windows" icon="windows" href="/build/windows">
+    Set up a Windows development environment.
+  </Card>
+</CardGroup>

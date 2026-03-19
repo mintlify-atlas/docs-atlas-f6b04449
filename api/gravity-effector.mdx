@@ -1,0 +1,135 @@
+---
+title: GravityEffector / SphericalHarmonicsGravityModel
+description: Gravitational acceleration models for Basilisk, including point-mass and spherical harmonics implementations.
+---
+
+## Overview
+
+Basilisk's gravity system is split between the `GravityEffector` (built into `Spacecraft`) and swappable `GravityModel` objects. The two primary models are:
+
+- **Point-mass** (`GravBodyData`) — simple µ/r² gravity, adequate for most mission analysis.
+- **SphericalHarmonicsGravityModel** — full J2..Jn gravity using normalized C/S coefficients.
+
+```python
+from Basilisk.simulation import gravityEffector
+from Basilisk.simulation import spacecraft
+```
+
+---
+
+## GravBodyData
+
+Defines a gravitating body (planet, moon, sun) attached to the spacecraft's `gravField`.
+
+<ParamField path="planetName" type="str">
+  SPICE body name used to look up ephemeris data (e.g., `"earth_planet_data"`).
+</ParamField>
+
+<ParamField path="mu" type="double">
+  Gravitational parameter µ = G·M [m³/s²].
+</ParamField>
+
+<ParamField path="isCentralBody" type="bool">
+  Set `True` for the primary attracting body. Only one central body is allowed.
+</ParamField>
+
+<ParamField path="useSphericalHarmParams" type="bool">
+  Set `True` to use the attached `SphericalHarmonicsGravityModel` instead of a point mass.
+</ParamField>
+
+---
+
+## SphericalHarmonicsGravityModel
+
+Computes the gravitational acceleration using a spherical harmonics expansion.
+
+### Configuration parameters
+
+<ParamField path="radEquator" type="double">
+  Reference equatorial radius of the body [m].
+
+  ```python
+  gravModel.radEquator = 6378136.6  # [m]
+  ```
+</ParamField>
+
+<ParamField path="muBody" type="double">
+  Gravitational parameter [m³/s²].
+
+  ```python
+  gravModel.muBody = 3.986004418e14  # [m^3/s^2]
+  ```
+</ParamField>
+
+<ParamField path="maxDeg" type="size_t">
+  Maximum degree of spherical harmonics to evaluate. Must not exceed the size of `cBar` / `sBar`.
+
+  ```python
+  gravModel.maxDeg = 70
+  ```
+</ParamField>
+
+<ParamField path="cBar" type="list[list[double]]">
+  Normalized C (cosine) spherical harmonics coefficients. Indexed as `cBar[n][m]`.
+</ParamField>
+
+<ParamField path="sBar" type="list[list[double]]">
+  Normalized S (sine) spherical harmonics coefficients. Indexed as `sBar[n][m]`.
+</ParamField>
+
+### Key methods
+
+<ParamField path="initializeParameters()" type="method">
+  Validates that `cBar` and `sBar` are set and pre-computes internal recursion coefficients. Called automatically during `Spacecraft.Reset()`.
+
+  Returns an optional error string; empty means success.
+</ParamField>
+
+<ParamField path="computeField(position_planetFixed)" type="method">
+  Returns the gravitational acceleration vector at the given body-fixed position [m/s²].
+
+  ```cpp
+  Eigen::Vector3d acc = gravModel.computeField(pos_bf);
+  ```
+
+  An overload accepts `(position, degree, include_zero_degree)` to truncate the expansion at a lower degree.
+</ParamField>
+
+---
+
+## Loading coefficients from a file
+
+Use the helper `gravCoeffOps` to read standard EGM coefficient files:
+
+```python
+from Basilisk.simulation import gravityEffector
+
+earth = gravityEffector.GravBodyData()
+earth.planetName        = "earth_planet_data"
+earth.isCentralBody     = True
+earth.useSphericalHarmParams = True
+
+gravityEffector.loadGravFromFile(
+    "GGM03S.txt",   # EGM-format coefficient file
+    earth.spherHarm,
+    70,             # maximum degree
+)
+```
+
+---
+
+## Attaching gravity to a spacecraft
+
+```python
+from Basilisk.simulation import spacecraft, gravityEffector
+
+scObject = spacecraft.Spacecraft()
+scObject.ModelTag = "bsk-Sat"
+
+earth = gravityEffector.GravBodyData()
+earth.planetName    = "earth_planet_data"
+earth.mu            = 3.986004418e14   # [m^3/s^2]
+earth.isCentralBody = True
+
+scObject.gravField.gravBodies = spacecraft.GravBodyVector([earth])
+```

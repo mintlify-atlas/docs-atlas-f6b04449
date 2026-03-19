@@ -1,0 +1,122 @@
+---
+title: sunSafePoint
+description: Sun-safe attitude guidance module that generates an AttGuid message driving a user-specified body vector toward the sun direction.
+---
+
+## Overview
+
+`sunSafePoint` computes an attitude guidance error message that steers a desired body vector (e.g., a solar panel normal) toward the measured sun direction. When the sun measurement is lost or below the minimum acceptable norm, the module commands a safe spin about a fallback eigenaxis.
+
+```python
+from Basilisk.fswAlgorithms import sunSafePoint
+
+sunPoint = sunSafePoint.sunSafePoint()
+sunPoint.ModelTag = "sunSafePoint"
+```
+
+---
+
+## Configuration parameters
+
+<ParamField path="sHatBdyCmd" type="double[3]">
+  Desired body-frame unit vector to point toward the sun (e.g., a solar panel normal or an instrument boresight).
+
+  ```python
+  sunPoint.sHatBdyCmd = [1.0, 0.0, 0.0]  # body +X toward sun
+  ```
+</ParamField>
+
+<ParamField path="minUnitMag" type="double">
+  Minimum acceptable norm of the sun-direction vector. If the measured sun vector norm falls below this threshold, the module switches to the safe-spin mode.
+
+  ```python
+  sunPoint.minUnitMag = 0.1
+  ```
+</ParamField>
+
+<ParamField path="smallAngle" type="double">
+  Angular threshold [rad] below which the attitude error is treated as near 0° or 180°, selecting the appropriate rotation path.
+
+  ```python
+  sunPoint.smallAngle = 0.001  # [rad]
+  ```
+</ParamField>
+
+<ParamField path="eHat180_B" type="double[3]">
+  Eigenaxis to use when the commanded direction is 180° from the measured sun direction (to avoid a singularity).
+
+  ```python
+  sunPoint.eHat180_B = [0.0, 1.0, 0.0]
+  ```
+</ParamField>
+
+<ParamField path="omega_RN_B" type="double[3]">
+  Desired body angular-rate vector [rad/s] commanded when no valid sun measurement is available (safe-spin mode).
+
+  ```python
+  sunPoint.omega_RN_B = [0.0, 0.0, 0.0]  # [rad/s]
+  ```
+</ParamField>
+
+<ParamField path="sunAxisSpinRate" type="double">
+  Constant spin rate [rad/s] about the sun heading vector to maintain power generation while sun pointing.
+
+  ```python
+  sunPoint.sunAxisSpinRate = 0.0  # [rad/s]
+  ```
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="sunDirectionInMsg" type="NavAttMsg_C">
+  Navigation attitude message containing the measured sun-direction vector in the body frame.
+
+  ```python
+  sunPoint.sunDirectionInMsg.subscribeTo(cssNavMsg)
+  ```
+</ParamField>
+
+<ParamField path="imuInMsg" type="NavAttMsg_C">
+  IMU navigation attitude message providing the current spacecraft angular velocity.
+
+  ```python
+  sunPoint.imuInMsg.subscribeTo(imuNavMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="attGuidanceOutMsg" type="AttGuidMsg_C">
+  Attitude guidance output message containing `sigma_BR` (MRP error), `omega_BR_B` (rate error), `omega_RN_B` (reference rate), and `domega_RN_B` (reference angular acceleration).
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.fswAlgorithms import sunSafePoint
+from Basilisk.utilities import SimulationBaseClass, macros
+
+scSim = SimulationBaseClass.SimBaseClass()
+scSim.CreateNewProcess("fswProc")
+scSim.CreateNewTask("fswTask", macros.sec2nano(0.5))
+
+sunPoint = sunSafePoint.sunSafePoint()
+sunPoint.ModelTag        = "sunSafePoint"
+sunPoint.sHatBdyCmd      = [1.0, 0.0, 0.0]   # body +X toward sun
+sunPoint.minUnitMag      = 0.1
+sunPoint.smallAngle      = 0.001              # [rad]
+sunPoint.eHat180_B       = [0.0, 1.0, 0.0]
+sunPoint.omega_RN_B      = [0.0, 0.0, 0.0]   # [rad/s]
+sunPoint.sunAxisSpinRate = 0.0               # [rad/s]
+
+sunPoint.sunDirectionInMsg.subscribeTo(cssNavMsg)
+sunPoint.imuInMsg.subscribeTo(imuNavMsg)
+
+scSim.AddModelToTask("fswTask", sunPoint)
+```

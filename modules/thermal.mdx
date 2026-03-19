@@ -1,0 +1,166 @@
+---
+title: Thermal modules
+description: Motor and sensor thermal modeling modules in Basilisk.
+---
+
+The thermal modules simulate the temperature evolution of spacecraft components under power dissipation and radiative exchange. Both modules integrate the thermal energy balance using simple Euler integration and output a `TemperatureMsgPayload` message.
+
+## Motor thermal
+
+<AccordionGroup>
+  <Accordion title="motorThermal">
+    Computes the temperature of a reaction wheel motor accounting for mechanical power inefficiencies, friction heat generation, and radiative dissipation to the environment.
+
+    **Heat generation model**
+
+    Mechanical power from the motor:
+    ```
+    P_mec = Ω × u_s
+    ```
+    Power lost as heat (given mechanical efficiency η):
+    ```
+    P_loss = P_mec × (1 − η) / η
+    ```
+    Friction dissipation:
+    ```
+    P_f = Ω × τ_f
+    ```
+    Thermal dissipation to environment:
+    ```
+    P_dissipation = (T_k − T_ambient) / R_ambient
+    ```
+    Temperature update (Euler):
+    ```
+    T_{k+1} = T_k + Δt × (|P_loss| + |P_f| − P_dissipation) / C_motor
+    ```
+
+    **Messages**
+
+    | Message | Type | Direction | Description |
+    |---|---|---|---|
+    | `rwStateInMsg` | `RWConfigLogMsgPayload` | Input | RW mechanical torque, friction torque, and wheel speed |
+    | `temperatureOutMsg` | `TemperatureMsgPayload` | Output | Motor temperature |
+
+    **Key parameters**
+
+    | Parameter | Description |
+    |---|---|
+    | `currentTemperature` | Initial motor temperature [°C] |
+    | `ambientTemperature` | Ambient temperature [°C] |
+    | `efficiency` | Mechanical efficiency η (0–1) |
+    | `ambientThermalResistance` | Thermal resistance to environment [°C/W] |
+    | `motorHeatCapacity` | Motor heat capacity C_motor [J/°C] |
+
+    ```python
+    from Basilisk.simulation import motorThermal
+
+    thermalModel = motorThermal.MotorThermal()
+    thermalModel.ModelTag = 'rwThermals'
+
+    thermalModel.currentTemperature = 40.0  # [Celsius] initial temperature
+    thermalModel.ambientTemperature = 20.0  # [Celsius]
+    thermalModel.efficiency = 0.7           # mechanical efficiency
+    thermalModel.ambientThermalResistance = 5.0  # [Celsius/W]
+    thermalModel.motorHeatCapacity = 50.0   # [J/Celsius]
+
+    thermalModel.rwStateInMsg.subscribeTo(rwStateEffector.rwOutMsgs[0])
+    sim.AddModelToTask(taskName, thermalModel)
+    ```
+
+    **Estimating parameters**
+
+    Motor heat capacity from mass and specific heat:
+    ```
+    C_motor = m_motor × c_motor
+    ```
+    Steel has a specific heat of approximately 466 J·kg⁻¹·°C⁻¹.
+
+    Ambient thermal resistance from convection:
+    ```
+    R_ambient = 1 / (h × A)
+    ```
+    For free convection in air, `h ≈ 100 W·m⁻²·°C⁻¹`.
+
+    **Assumptions**
+    - Ambient temperature is constant
+    - Ambient thermal resistance does not vary with temperature or pressure
+    - Motor heat capacity is constant
+  </Accordion>
+</AccordionGroup>
+
+## Sensor thermal
+
+<AccordionGroup>
+  <Accordion title="sensorThermal">
+    Models the temperature of a flat-plate sensor accounting for radiative emission, solar absorption, and electrical power dissipation. The sensor is assumed to have an insulated backing (no conduction to the spacecraft).
+
+    **Energy balance**
+
+    Radiative emission (Stefan–Boltzmann law):
+    ```
+    Q_emit = ε × σ × A × T⁴
+    ```
+    Solar absorption:
+    ```
+    Q_absorb = illuminationFactor × α × S × A_proj
+    ```
+    Temperature update (Euler):
+    ```
+    T_i = T_{i-1} + (Q_absorb + Q_in − Q_emit) / (ρ × Vol × c_p) × dt
+    ```
+
+    **Messages**
+
+    | Message | Type | Direction | Description |
+    |---|---|---|---|
+    | `sunInMsg` | `SpicePlanetStateMsgPayload` | Input | Sun state |
+    | `stateInMsg` | `SCStatesMsgPayload` | Input | Spacecraft state |
+    | `sunEclipseInMsg` | `EclipseMsgPayload` | Input (optional) | Eclipse illumination factor |
+    | `sensorStatusInMsg` | `DeviceStatusMsgPayload` | Input (optional) | Sensor power on/off |
+    | `temperatureOutMsg` | `TemperatureMsgPayload` | Output | Sensor temperature |
+
+    **Key parameters**
+
+    | Parameter | Default | Description |
+    |---|---|---|
+    | `nHat_B` | [0,0,0] | Required. Normal vector of sensor face in body frame |
+    | `sensorArea` | −1 | Required. Sensor area [m²] |
+    | `sensorAbsorptivity` | −1 | Required. Solar absorptivity α |
+    | `sensorEmissivity` | −1 | Required. Thermal emissivity ε |
+    | `sensorMass` | 1.0 kg | Required. Sensor mass [kg] |
+    | `sensorSpecificHeat` | 890 J/kg/K | Specific heat (aluminum default) |
+    | `T_0` | 0.0 °C | Initial temperature [°C] |
+    | `sensorPowerDraw` | 0.0 W | Electrical power dissipated as heat [W] |
+
+    ```python
+    from Basilisk.simulation import sensorThermal
+
+    sensorThermalModel = sensorThermal.SensorThermal()
+    sensorThermalModel.ModelTag = 'sensorThermal'
+
+    sensorThermalModel.nHat_B = [0, 0, 1]       # face normal in body frame
+    sensorThermalModel.sensorArea = 1.0          # [m^2]
+    sensorThermalModel.sensorAbsorptivity = 0.25 # [-]
+    sensorThermalModel.sensorEmissivity = 0.34   # [-]
+    sensorThermalModel.sensorMass = 2.0          # [kg]
+    sensorThermalModel.sensorSpecificHeat = 890  # [J/kg/K]
+    sensorThermalModel.sensorPowerDraw = 30.0    # [W]
+    sensorThermalModel.T_0 = 0.0                 # [Celsius]
+
+    sensorThermalModel.sunInMsg.subscribeTo(sunMsg)
+    sensorThermalModel.stateInMsg.subscribeTo(scObject.scStateOutMsg)
+    sensorThermalModel.sunEclipseInMsg.subscribeTo(eclipseObject.eclipseOutMsgs[0])
+
+    sim.AddModelToTask(taskName, sensorThermalModel)
+    ```
+
+    <Warning>
+      `shadowFactor` is deprecated. Use `illuminationFactor` in all new code. Support for `shadowFactor` ends December 31, 2026.
+    </Warning>
+
+    **Assumptions**
+    - Flat plate with insulated backing (no conduction to spacecraft)
+    - Earth albedo not included
+    - All electrical power converts to heat instantly
+  </Accordion>
+</AccordionGroup>

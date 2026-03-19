@@ -1,0 +1,108 @@
+---
+title: ThrusterDynamicEffector
+description: Dynamic effector that models an array of thrusters, applying force and torque to the spacecraft based on on-time commands and optional blow-down propellant decay.
+---
+
+## Overview
+
+`ThrusterDynamicEffector` is a `DynamicEffector` you attach to a `Spacecraft` object to simulate one or more thrusters. Each thruster fires based on a commanded on-time array from its input message, and the module computes the resulting force and torque in the spacecraft body frame.
+
+```python
+from Basilisk.simulation import thrusterDynamicEffector
+from Basilisk.utilities import simIncludeThruster
+```
+
+---
+
+## Key parameters
+
+<ParamField path="stepsInRamp" type="int">
+  Number of integration sub-steps used in the thrust ramp model. Higher values increase accuracy of the on/off transient.
+</ParamField>
+
+<ParamField path="mDotTotal" type="double">
+  Current total propellant mass-flow rate across all firing thrusters [kg/s]. Read-only during simulation.
+</ParamField>
+
+<ParamField path="fuelMass" type="double">
+  Current total fuel mass in the connected fuel tank [kg].
+</ParamField>
+
+---
+
+## Adding thrusters
+
+```python
+thrusterEffector.addThruster(thrConfig)
+# or, for a thruster attached to a secondary body:
+thrusterEffector.addThruster(thrConfig, bodyStateMsg)
+```
+
+`thrConfig` is a `THRSimConfig` object with the following key fields:
+
+<ParamField path="thrDir_B" type="double[3]">
+  Thrust direction unit vector in the body frame (or secondary-body frame).
+</ParamField>
+
+<ParamField path="thrLoc_B" type="double[3]">
+  Thruster location vector from the body-frame origin B [m].
+</ParamField>
+
+<ParamField path="MaxThrust" type="double">
+  Maximum thrust level [N].
+</ParamField>
+
+<ParamField path="steadyIsp" type="double">
+  Specific impulse at steady-state [s].
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="cmdsInMsg" type="ReadFunctor<THRArrayOnTimeCmdMsgPayload>">
+  Array of thruster on-time commands [s]. One entry per thruster.
+
+  ```python
+  thrusterEffector.cmdsInMsg.subscribeTo(thrCmdMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="thrusterOutMsgs" type="vector<THROutputMsgPayload>">
+  Per-thruster output messages containing current thrust magnitude, thrust vector components, and accumulated impulse.
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.simulation import thrusterDynamicEffector, spacecraft
+from Basilisk.utilities import simIncludeThruster, macros, SimulationBaseClass
+
+scSim = SimulationBaseClass.SimBaseClass()
+proc  = scSim.CreateNewProcess("dynProc")
+scSim.CreateNewTask("dynTask", macros.sec2nano(0.1))
+
+scObject = spacecraft.Spacecraft()
+scObject.ModelTag = "bsk-Sat"
+
+thrFactory = simIncludeThruster.thrusterFactory()
+thrFactory.create(
+    "MOOG_Monarc_1",
+    [1.0, 0.0, 0.0],   # thrust direction in body frame
+    [0.5, 0.0, 0.0],   # location [m]
+)
+
+thrEffector = thrusterDynamicEffector.ThrusterDynamicEffector()
+thrEffector.ModelTag = "ACSThrusterDynamics"
+thrFactory.addToSpacecraft(scObject.ModelTag, thrEffector, scObject)
+
+scObject.addDynamicEffector(thrEffector)
+scSim.AddModelToTask("dynTask", thrEffector)
+scSim.AddModelToTask("dynTask", scObject)
+```

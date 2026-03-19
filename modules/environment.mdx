@@ -1,0 +1,234 @@
+---
+title: Environment modules
+description: Planetary ephemeris, atmospheric models, magnetic fields, eclipse, and ground location modules in Basilisk.
+---
+
+Environment modules provide the physical context for your spacecraft simulation: the positions of planets and the sun, atmospheric density, magnetic field vectors, eclipse conditions, and ground station visibility. Most environment modules follow a base-class pattern, writing standardized output messages that sensor and dynamics modules can subscribe to.
+
+## Ephemeris and time
+
+<AccordionGroup>
+  <Accordion title="spiceInterface">
+    Reads planetary body positions and orientations from JPL SPICE kernels. This is the primary way to obtain high-fidelity ephemeris data for planets, moons, and spacecraft.
+
+    **Messages**
+
+    | Message | Type | Direction | Description |
+    |---|---|---|---|
+    | `spiceTimeOutMsg` | `SpiceTimeMsgPayload` | Output | Current SPICE time |
+    | `epochInMsg` | `EpochMsgPayload` | Input (optional) | Simulation epoch |
+    | `planetStateOutMsgs` | `SpicePlanetStateMsgPayload` | Output (vector) | Celestial body states |
+    | `scStateOutMsgs` | `SCStatesMsgPayload` | Output (vector) | Spacecraft states from kernel |
+    | `attRefStateOutMsgs` | `AttRefMsgPayload` | Output (vector) | Spacecraft attitude reference states |
+    | `transRefStateOutMsgs` | `TransRefMsgPayload` | Output (vector) | Spacecraft translational reference states |
+
+    ```python
+    from Basilisk.utilities import simIncludeGravBody
+    from Basilisk.utilities import macros
+
+    gravFactory = simIncludeGravBody.gravBodyFactory()
+    gravFactory.createBodies(['earth', 'mars', 'sun'])
+
+    spiceObject = gravFactory.spiceObject
+    spiceObject.zeroBase = 'earth'
+    spiceObject.ModelTag = 'SpiceInterface'
+
+    # Add specific bodies for state output
+    spiceObject.addPlanetNames(['earth', 'sun', 'mars'])
+
+    sim.AddModelToTask(taskName, spiceObject)
+    ```
+
+    <Tip>
+      Use `addSpacecraftNames()` to load spacecraft ephemeris from SPICE kernels when you want to replay flight data or prescribe spacecraft motion.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="planetEphemeris">
+    A lightweight alternative to `spiceInterface` that provides planet ephemeris data using pre-computed Keplerian elements, without requiring SPICE kernels to be installed. Useful for simple simulations where high-fidelity ephemeris is not needed.
+  </Accordion>
+
+  <Accordion title="ephemerisConverter">
+    Converts between different ephemeris message formats. Use this module to bridge `SpicePlanetStateMsgPayload` data into other message types expected by downstream modules.
+  </Accordion>
+</AccordionGroup>
+
+## Eclipse
+
+<AccordionGroup>
+  <Accordion title="eclipse">
+    Determines whether each spacecraft in a list is in a solar eclipse and computes the illumination fraction (0.0 = total eclipse, 1.0 = no eclipse). The module uses a conical shadow model with support for umbra, penumbra, and annular eclipse conditions.
+
+    **Messages**
+
+    | Message | Type | Direction | Description |
+    |---|---|---|---|
+    | `sunInMsg` | `SpicePlanetStateMsgPayload` | Input | Sun ephemeris |
+    | `planetInMsgs` | `SpicePlanetStateMsgPayload` | Input (vector) | Occulting planet states |
+    | `positionInMsgs` | `SCStatesMsgPayload` | Input (vector) | Spacecraft positions |
+    | `eclipseOutMsgs` | `EclipseMsgPayload` | Output (vector) | Illumination fraction per spacecraft |
+
+    ```python
+    from Basilisk.simulation import eclipse
+
+    eclipseObject = eclipse.Eclipse()
+    eclipseObject.ModelTag = 'eclipseObject'
+
+    # Connect the sun state message
+    eclipseObject.sunInMsg.subscribeTo(
+        gravFactory.spiceObject.planetStateOutMsgs[sunIndex]
+    )
+
+    # Add occluding bodies and spacecraft
+    eclipseObject.addPlanetToModel(
+        gravFactory.spiceObject.planetStateOutMsgs[earthIndex]
+    )
+    eclipseObject.addSpacecraftToModel(scObject.scStateOutMsg)
+
+    sim.AddModelToTask(taskName, eclipseObject)
+
+    # Access per-spacecraft illumination factor
+    eclipseLog = eclipseObject.eclipseOutMsgs[0].recorder()
+    ```
+
+    Supported occluding bodies: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Neptune, Uranus, and a single custom body.
+  </Accordion>
+</AccordionGroup>
+
+## Atmosphere
+
+All atmosphere modules inherit from `atmosphereBase` and write `AtmoPropsMsgPayload` messages consumed by the drag effector and other modules.
+
+<AccordionGroup>
+  <Accordion title="ExponentialAtmosphere">
+    Evaluates a simple exponential density model as a function of altitude above a planetary surface. This is the lightest-weight atmosphere model and is appropriate when you need a smooth density profile without space-weather dependence.
+
+    ```python
+    from Basilisk.simulation import exponentialAtmosphere
+
+    atmo = exponentialAtmosphere.ExponentialAtmosphere()
+    atmo.ModelTag = 'exponentialAtmo'
+    atmo.planetRadius = 6371e3      # [m] Earth mean radius
+    atmo.baseDensity = 1.225        # [kg/m^3] sea-level density
+    atmo.scaleHeight = 8500.0       # [m] scale height
+    atmo.addSpacecraftToModel(scObject.scStateOutMsg)
+
+    sim.AddModelToTask(taskName, atmo)
+    ```
+  </Accordion>
+
+  <Accordion title="MsisAtmosphere">
+    High-fidelity atmosphere model using the NRLMSISE-00 empirical model. Supports Venus, Earth, and Mars. Requires 23 space weather input messages covering historical geomagnetic and solar flux indices.
+
+    **Space weather inputs** (`swDataInMsgs` — 23 messages in order):
+    - Index 0: `ap_24_0` (24-hour average Ap)
+    - Indices 1–20: 3-hour Ap values from 0 to -57 hours
+    - Index 21: `f107_1944_0` (F10.7 flux)
+    - Index 22: `f107_24_-24` (81-day average F10.7)
+  </Accordion>
+
+  <Accordion title="TabularAtmosphere">
+    Atmosphere model that interpolates density and temperature from a user-supplied data table as a function of altitude. Use this when you have a custom atmospheric profile (e.g., from a climate model or flight data).
+  </Accordion>
+
+  <Accordion title="ZeroWindModel">
+    A simple atmosphere model that outputs zero wind velocity. Use it as a placeholder when your drag model requires a wind message but you do not want to model wind effects.
+  </Accordion>
+</AccordionGroup>
+
+## Magnetic field
+
+All magnetic field modules inherit from `magneticFieldBase` and write `MagneticFieldMsgPayload` messages consumed by the magnetometer sensor and magnetic torque bar modules.
+
+<AccordionGroup>
+  <Accordion title="magneticFieldCenteredDipole">
+    Evaluates a centered dipole approximation of a planetary magnetic field at a given spacecraft location. The dipole parameters for Earth are built in.
+
+    ```python
+    from Basilisk.simulation import magneticFieldCenteredDipole
+
+    magModule = magneticFieldCenteredDipole.MagneticFieldCenteredDipole()
+    magModule.ModelTag = 'CenteredDipole'
+    magModule.addSpacecraftToModel(scObject.scStateOutMsg)
+
+    sim.AddModelToTask(taskName, magModule)
+    ```
+  </Accordion>
+
+  <Accordion title="magneticFieldWMM">
+    Evaluates the World Magnetic Model (WMM) for a higher-fidelity Earth magnetic field. The WMM coefficients are loaded from a data file included with Basilisk.
+
+    ```python
+    from Basilisk.simulation import magneticFieldWMM
+
+    magModule = magneticFieldWMM.MagneticFieldWMM()
+    magModule.ModelTag = 'WMM'
+    magModule.addSpacecraftToModel(scObject.scStateOutMsg)
+
+    sim.AddModelToTask(taskName, magModule)
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Ground location
+
+<AccordionGroup>
+  <Accordion title="groundLocation">
+    Defines a fixed location on a planetary surface and computes the spacecraft position relative to it in spherical coordinates (range, azimuth, elevation) and South-East-Zenith (SEZ) components. The access output message indicates whether the spacecraft is above the minimum elevation angle.
+
+    **Messages**
+
+    | Message | Type | Direction | Description |
+    |---|---|---|---|
+    | `planetInMsg` | `SpicePlanetStateMsgPayload` | Input (optional) | Planet state for frame conversion |
+    | `scStateInMsgs` | `SCStatesMsgPayload` | Input (vector) | Spacecraft state messages |
+    | `currentGroundStateOutMsg` | `GroundStateMsgPayload` | Output | Ground location inertial state |
+    | `accessOutMsgs` | `AccessMsgPayload` | Output (vector) | Visibility and range data per spacecraft |
+
+    ```python
+    from Basilisk.simulation import groundLocation
+    from Basilisk.utilities import orbitalMotion
+    import numpy as np
+
+    groundStation = groundLocation.GroundLocation()
+    groundStation.ModelTag = 'Boulder'
+    groundStation.planetRadius = orbitalMotion.REQ_EARTH * 1000.0  # [m]
+    groundStation.minimumElevation = np.radians(10.0)  # [rad]
+    groundStation.maximumRange = -1  # [m] no range limit
+    groundStation.specifyLocation(
+        np.radians(40.0),   # latitude [rad]
+        np.radians(-105.0), # longitude [rad]
+        1655.0              # altitude [m]
+    )
+    groundStation.addSpacecraftToModel(scObject.scStateOutMsg)
+    groundStation.planetInMsg.subscribeTo(earthMsg)
+
+    sim.AddModelToTask(taskName, groundStation)
+    ```
+  </Accordion>
+
+  <Accordion title="groundMapping">
+    Similar to `groundLocation` but maps the spacecraft ground track against a list of target locations, computing per-target access windows and viewing geometry.
+  </Accordion>
+
+  <Accordion title="spacecraftLocation">
+    Computes the relative position between two spacecraft, analogous to `groundLocation` but for space-to-space proximity operations.
+  </Accordion>
+</AccordionGroup>
+
+## Other environment modules
+
+<CardGroup cols={2}>
+  <Card title="albedo" icon="sun">
+    Computes the Earth albedo flux seen by a spacecraft, reading planet state and spacecraft state messages to produce an `AlbedoMsgPayload` consumed by the coarse sun sensor.
+  </Card>
+  <Card title="solarFlux" icon="sun">
+    Computes solar flux (irradiance) at the spacecraft's current distance from the sun. Outputs a `SolarFluxMsgPayload` used by solar panel and SRP models.
+  </Card>
+  <Card title="spacecraftChargingEquilibrium" icon="bolt">
+    Computes the electrostatic charge equilibrium of a spacecraft in a given plasma environment. Consumes plasma density and energy inputs to output a surface potential message.
+  </Card>
+  <Card title="dentonFluxModel" icon="chart-line">
+    Provides geosynchronous-orbit plasma flux data using the Denton empirical model. Outputs electron and ion flux messages for charging and plasma interaction modules.
+  </Card>
+</CardGroup>

@@ -1,0 +1,124 @@
+---
+title: ReactionWheelStateEffector
+description: State effector that models an array of reaction wheels, including angular momentum exchange, jitter, and motor torque commanding.
+---
+
+## Overview
+
+`ReactionWheelStateEffector` is a `StateEffector` you attach to a `Spacecraft` object to simulate one or more reaction wheels. The module integrates wheel spin states, applies motor torques from a command message, and feeds back the resulting angular momentum and gyroscopic torques into the spacecraft equations of motion.
+
+```python
+from Basilisk.simulation import reactionWheelStateEffector
+from Basilisk.utilities import simIncludeRW
+```
+
+---
+
+## Wheel models
+
+Three fidelity levels are available via the `RWModels` enum:
+
+| Enum value | Description |
+|---|---|
+| `BalancedWheels` | Ideal wheels — no mass imbalance. |
+| `JitterSimple` | Simplified jitter model (scalar imbalance). |
+| `JitterFullyCoupled` | Full 6-DOF jitter coupling. |
+
+---
+
+## Configuration parameters
+
+<ParamField path="maxWheelAcceleration" type="double">
+  Maximum allowed wheel angular acceleration [rad/s²]. Clamps derivatives to prevent numerical blow-up. Default: `1.0e6` rad/s².
+
+  ```python
+  rwStateEffector.setMaxWheelAcceleration(2.0e6)  # [rad/s^2]
+  current = rwStateEffector.getMaxWheelAcceleration()
+  ```
+</ParamField>
+
+<ParamField path="largeTorqueThreshold" type="double">
+  Log-warning threshold for large torque commands when the wheel operates in unlimited-torque mode [N·m]. Default: `10.0` N·m.
+
+  ```python
+  rwStateEffector.setLargeTorqueThreshold(15.0)  # [N*m]
+  current = rwStateEffector.getLargeTorqueThreshold()
+  ```
+</ParamField>
+
+---
+
+## Adding wheels
+
+```python
+rwStateEffector.addReactionWheel(rwConfig)
+```
+
+`rwConfig` is a `RWConfigPayload` (or a Python object wrapping it) that carries per-wheel properties:
+
+<ParamField path="gsHat_B" type="double[3]">
+  Unit spin-axis vector in the body frame.
+</ParamField>
+
+<ParamField path="Js" type="double">
+  Wheel spin-axis moment of inertia [kg·m²].
+</ParamField>
+
+<ParamField path="uMax" type="double">
+  Maximum motor torque [N·m]. Set to `-1` for unlimited torque.
+</ParamField>
+
+<ParamField path="Omega" type="double">
+  Initial wheel spin rate [rad/s].
+</ParamField>
+
+---
+
+## Input messages
+
+<ParamField path="rwMotorCmdInMsg" type="ReadFunctor<ArrayMotorTorqueMsgPayload>">
+  (Optional) Array of motor torque commands, one entry per wheel [N·m]. If not connected, all motor torques are zero.
+
+  ```python
+  rwStateEffector.rwMotorCmdInMsg.subscribeTo(torqueCmdMsg)
+  ```
+</ParamField>
+
+---
+
+## Output messages
+
+<ResponseField name="rwSpeedOutMsg" type="RWSpeedMsgPayload">
+  Array of current wheel spin rates [rad/s].
+</ResponseField>
+
+<ResponseField name="rwOutMsgs" type="vector<RWConfigLogMsgPayload>">
+  Per-wheel log messages containing spin rate, torque, and configuration data.
+</ResponseField>
+
+---
+
+## Full setup example
+
+```python
+from Basilisk.simulation import reactionWheelStateEffector, spacecraft
+from Basilisk.utilities import simIncludeRW, macros, SimulationBaseClass
+
+scSim = SimulationBaseClass.SimBaseClass()
+proc  = scSim.CreateNewProcess("dynProc")
+scSim.CreateNewTask("dynTask", macros.sec2nano(0.1))
+
+scObject = spacecraft.Spacecraft()
+scObject.ModelTag = "bsk-Sat"
+
+rwFactory = simIncludeRW.rwFactory()
+rwFactory.create("Honeywell_HR16", [1, 0, 0], maxMomentum=50.0)   # +X wheel
+rwFactory.create("Honeywell_HR16", [0, 1, 0], maxMomentum=50.0)   # +Y wheel
+rwFactory.create("Honeywell_HR16", [0, 0, 1], maxMomentum=50.0)   # +Z wheel
+
+rwStateEffector = reactionWheelStateEffector.ReactionWheelStateEffector()
+rwFactory.addToSpacecraft(scObject.ModelTag, rwStateEffector, scObject)
+
+scSim.AddModelToTask("dynTask", rwStateEffector)
+scSim.AddModelToTask("dynTask", scObject)
+```

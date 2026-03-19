@@ -1,0 +1,91 @@
+---
+title: Download Vizard
+description: Download links, platform-specific installation instructions, and optional asset bundles for the Vizard visualization tool.
+---
+
+Download the Vizard binary for your platform and install it in the standard applications folder for your operating system.
+
+## Application downloads
+
+<CardGroup cols={3}>
+  <Card title="macOS (Universal)" icon="apple" href="https://hanspeterschaub.info/bskFiles/Vizard_macOS.zip">
+    Universal binary supporting both Intel and Apple Silicon (M-series) processors.
+  </Card>
+  <Card title="Linux" icon="linux" href="https://hanspeterschaub.info/bskFiles/Vizard_Linux.zip">
+    x86-64 binary. See the note below if you cannot open files from the GUI.
+  </Card>
+  <Card title="Windows" icon="windows" href="https://hanspeterschaub.info/bskFiles/Vizard_Windows64.zip">
+    64-bit Windows binary.
+  </Card>
+</CardGroup>
+
+<Warning>
+Newer versions of Linux use a GUI library that is not compatible with the Vizard file browser plugin. If you cannot select files from the GUI, use the `-loadFile` command-line argument instead. See the [advanced](/vizard/advanced) page for command-line usage.
+</Warning>
+
+## Installation
+
+<Steps>
+  <Step title="Download the archive">
+    Click the link for your platform above and save the `.zip` file.
+  </Step>
+  <Step title="Extract and install">
+    Unzip the archive and move the application to your standard applications folder:
+    - **macOS**: drag `Vizard.app` to `/Applications`
+    - **Linux**: place the extracted folder wherever you keep applications and make the binary executable
+    - **Windows**: move the extracted folder to `C:\Program Files` or your preferred location
+  </Step>
+  <Step title="Launch Vizard">
+    Open the application. The startup panel lets you select a recorded `.bin` file or connect to a live Basilisk simulation.
+  </Step>
+</Steps>
+
+## Version compatibility
+
+Vizard **2.1.1** introduced support for loading custom Unity asset bundles. If you use `modelDictionaryKey` to load custom spacecraft or celestial body models, you need Vizard 2.1.1 or later.
+
+<Warning>
+Custom Unity asset bundles must be built with the **same Unity Editor version** that was used to compile Vizard. Go to `File > About Vizard` inside the application to see the Unity version in use.
+</Warning>
+
+## Optional asset bundles
+
+Several space object models are too large to include in the main Vizard binary. Download only the bundles you need and install them in the platform-specific `CustomModels` directory.
+
+<Note>
+Vizard does not support sub-folders inside `CustomModels`. Place all Unity asset files directly in that folder.
+</Note>
+
+### CustomModels directory locations
+
+<Tabs>
+  <Tab title="macOS">
+    ```bash
+    ~/Library/Application Support/Vizard/Vizard/Resources/CustomModels
+    ```
+  </Tab>
+  <Tab title="Linux">
+    ```bash
+    ~/.config/unity3d/Vizard/Vizard/Resources/CustomModels
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```bash
+    C:\Users\your_user_name\AppData\LocalLow\Vizard\Vizard\Resources\CustomModels
+    ```
+  </Tab>
+</Tabs>
+
+Unzip the downloaded bundle and move its contents (not the folder itself) into `CustomModels`. Vizard detects the assets at startup and loads them automatically when requested.
+
+### Available bundles (Unity 2020 / Vizard 2.1.1 and later)
+
+| Asset | Description | macOS | Linux | Windows |
+|-------|-------------|-------|-------|---------|
+| Asteroids | High-fidelity models of Bennu, Ryugu, Itokawa, and generic asteroid shapes | [Download](https://hanspeterschaub.info/bskFiles/Assets/asteroids_macOS.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/asteroids_Linux.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/asteroids_Windows.zip) |
+| Martian moons | Models for Phobos and Deimos | [Download](https://hanspeterschaub.info/bskFiles/Assets/martianmoons_macOS.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/martianmoons_Linux.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/martianmoons_Windows.zip) |
+| IceSat-2 & Kepler | Spacecraft models for IceSat-2 and Kepler | [Download](https://hanspeterschaub.info/bskFiles/Assets/IceSat2_Kepler_macOS.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/IceSat2_Kepler_Linux.zip) | [Download](https://hanspeterschaub.info/bskFiles/Assets/IceSat2_Kepler_Windows.zip) |
+
+<Tip>
+After installing an asset bundle, restart Vizard. If the model still does not appear, verify that the bundle was built for the correct Unity version shown in `File > About Vizard`.
+</Tip>

@@ -1,0 +1,133 @@
+---
+title: RigidBodyKinematics
+description: Attitude parameterization library providing conversions between direction cosine matrices, Euler angles, quaternions, MRPs, Gibbs vectors, and PRVs.
+---
+
+## Overview
+
+`RigidBodyKinematics` (RBK) is a pure-Python library with over 200 functions for converting between attitude representations and composing rotations. All angle arguments and return values are in radians.
+
+```python
+from Basilisk.utilities import RigidBodyKinematics as rbk
+import numpy as np
+```
+
+### Module-level constants
+
+| Constant | Value |
+|---|---|
+| `D2R` | π / 180 |
+| `R2D` | 180 / π |
+| `M_PI` | π |
+
+---
+
+## Utility
+
+<ParamField path="Picheck(x)" type="function">
+  Wraps angle `x` into `(-π, π]`.
+
+  ```python
+  x_wrapped = rbk.Picheck(x)
+  ```
+</ParamField>
+
+---
+
+## Direction cosine matrix (DCM) → other representations
+
+<ParamField path="C2EP(C)" type="function">
+  Converts a 3×3 DCM to a 4×1 Euler parameter (quaternion) vector `[β₀, β₁, β₂, β₃]` with `β₀ >= 0`. Uses the Stanley method.
+
+  ```python
+  q = rbk.C2EP(C)  # shape (4,)
+  ```
+</ParamField>
+
+<ParamField path="C2MRP(C)" type="function">
+  Converts a 3×3 DCM to a 3×1 Modified Rodrigues Parameter (MRP) vector with `|σ| <= 1`.
+
+  ```python
+  sigma = rbk.C2MRP(C)  # shape (3,)
+  ```
+</ParamField>
+
+<ParamField path="C2Gibbs(C)" type="function">
+  Converts a 3×3 DCM to a 3×1 Gibbs (classical Rodrigues) vector.
+
+  ```python
+  q = rbk.C2Gibbs(C)  # shape (3,)
+  ```
+</ParamField>
+
+<ParamField path="C2PRV(C)" type="function">
+  Converts a 3×3 DCM to a 3×1 principal rotation vector (PRV). The magnitude of the returned vector is the principal rotation angle `φ ∈ [0, π]`.
+
+  ```python
+  phi_hat = rbk.C2PRV(C)  # shape (3,)
+  ```
+</ParamField>
+
+### Euler angle sets from DCM
+
+All functions follow the pattern `C2Euler<seq>(C) -> ndarray(3,)` and return the three Euler angles in radians. Available sequences:
+
+| Function | Sequence |
+|---|---|
+| `C2Euler121(C)` | 1-2-1 |
+| `C2Euler123(C)` | 1-2-3 |
+| `C2Euler131(C)` | 1-3-1 |
+| `C2Euler132(C)` | 1-3-2 |
+| `C2Euler212(C)` | 2-1-2 |
+| `C2Euler213(C)` | 2-1-3 |
+| `C2Euler231(C)` | 2-3-1 |
+| `C2Euler232(C)` | 2-3-2 |
+| `C2Euler312(C)` | 3-1-2 |
+| `C2Euler313(C)` | 3-1-3 |
+| `C2Euler321(C)` | 3-2-1 |
+| `C2Euler323(C)` | 3-2-3 |
+
+```python
+angles_321 = rbk.C2Euler321(C)  # [roll, pitch, yaw] in rad
+```
+
+---
+
+## Rotation composition
+
+<ParamField path="addEP(b1, b2)" type="function">
+  Composes two Euler parameter (quaternion) rotations. Returns the quaternion for the combined rotation B1 followed by B2.
+
+  ```python
+  b_combined = rbk.addEP(b1, b2)  # shape (4,)
+  ```
+</ParamField>
+
+---
+
+## Common usage patterns
+
+### Convert MRP to DCM
+
+Several inverse functions are available (e.g., `MRP2C`, `EP2C`, `PRV2C`) following the naming convention `<repr>2C`.
+
+```python
+import numpy as np
+from Basilisk.utilities import RigidBodyKinematics as rbk
+
+# Define attitude as MRP
+sigma_BN = np.array([0.1, -0.2, 0.05])
+
+# Convert to DCM
+C_BN = rbk.MRP2C(sigma_BN)  # 3x3 ndarray
+
+# Compose two MRP rotations
+sigma_combined = rbk.addMRP(sigma_BN, np.array([0.0, 0.0, 0.1]))
+```
+
+### Convert DCM to Euler 3-2-1
+
+```python
+angles = rbk.C2Euler321(C_BN)
+yaw, pitch, roll = angles  # all in rad
+```

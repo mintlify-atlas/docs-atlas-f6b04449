@@ -1,0 +1,212 @@
+---
+title: FAQ
+description: Frequently asked questions about installing, running, and developing with Basilisk.
+---
+
+<AccordionGroup>
+  <Accordion title="How do I install Basilisk?">
+    The quickest way to install Basilisk is via pip:
+
+    ```bash
+    pip install bsk
+    ```
+
+    This installs a pre-compiled wheel for your platform and Python version. Supported Python versions are 3.9 through 3.13.
+
+    <Note>
+      The pip-installed package does not include the `supportData` folder. Data files are managed by `pooch` and downloaded to a system cache directory on first use. See the question below on how to access data file paths.
+    </Note>
+
+    If you need to build from source (for example, to enable the `opNav` module or use external C++ modules), follow the build-from-source instructions using `python conanfile.py`.
+  </Accordion>
+
+  <Accordion title="How do I get the tutorial example scripts?">
+    Run the `bskExamples` command after installing Basilisk:
+
+    ```bash
+    bskExamples
+    ```
+
+    This downloads a copy of the tutorial example scripts to your current directory. The examples are the recommended starting point for learning how to use Basilisk — run them from the `basilisk/examples/` folder to see working simulations.
+  </Accordion>
+
+  <Accordion title="Can I use external C++ modules?">
+    Yes, but you must build Basilisk from source. Pre-compiled pip wheels do not support external C++ module integration.
+
+    To add an external module:
+    1. Place your module source files in the `src/externalModules/` directory.
+    2. Rebuild Basilisk using `python conanfile.py`.
+    3. Import your module in Python using `from Basilisk.externalModules import myModule`.
+
+    Your SWIG `*.i` file must include the necessary Basilisk SWIG helpers. See the coding guidelines for required includes.
+  </Accordion>
+
+  <Accordion title="How do I run unit tests?">
+    Navigate to the `basilisk/src/` directory and run `pytest`:
+
+    ```bash
+    cd basilisk/src
+    pytest
+    ```
+
+    To run tests faster using multiple parallel processes:
+
+    ```bash
+    pytest -n auto
+    ```
+
+    To run the complete test suite including C/C++ `gtest` unit tests:
+
+    ```bash
+    python run_all_test.py
+    ```
+
+    To generate an HTML validation report:
+
+    ```bash
+    pytest --report
+    ```
+
+    <Warning>
+      On Windows, running `pytest` directly from within `basilisk/src/` may fail with `ImportError` due to Python path resolution. Navigate into the specific subdirectory you want to test before running `pytest`.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Where do I ask questions or report issues?">
+    - **Questions and general discussion:** [GitHub Discussions](https://github.com/AVSLab/basilisk/discussions)
+    - **Bug reports:** [GitHub Issues](https://github.com/AVSLab/basilisk/issues)
+    - **Contributing code:** see [CONTRIBUTING.md](https://github.com/AVSLab/basilisk/blob/develop/CONTRIBUTING.md) and the [Coding Guidelines](/support/coding-guidelines)
+
+    When reporting a bug, include your Basilisk version (`import Basilisk; print(Basilisk.__version__)`), OS, Python version, and a minimal reproducing example.
+  </Accordion>
+
+  <Accordion title="What is the Basilisk message passing interface?">
+    Basilisk uses a publish-subscribe message passing system to connect modules. Each module declares typed **input messages** (which it reads) and **output messages** (which it writes). Modules are connected by subscribing an input message to an output message:
+
+    ```python
+    # Module A writes to attGuidOutMsg
+    # Module B reads from attGuidInMsg
+    moduleB.attGuidInMsg.subscribeTo(moduleA.attGuidOutMsg)
+    ```
+
+    Messages are strongly typed. The C++ types for input and output messages are `ReadFunctor<SomeMsgPayload>` and `Message<SomeMsgPayload>` respectively. C-based modules use `SomeMsg_C` structs.
+
+    You can also create standalone messages in Python to inject data directly:
+
+    ```python
+    from Basilisk.architecture import messaging
+
+    attRefMsg = messaging.AttRefMsgPayload()
+    attRefMsg.sigma_RN = [0.1, 0.2, 0.0]
+    attRefMsgContainer = messaging.AttRefMsg_C()
+    attRefMsgContainer.write(attRefMsg)
+    ```
+
+    All message connections must be established before calling `InitializeSimulation()`.
+  </Accordion>
+
+  <Accordion title="How do I access support data files (ephemeris, atmosphere, etc.)?">
+    Starting in version 2.9.0, `supportData` files are no longer bundled in the pip package. Basilisk uses `pooch` to download and cache data files.
+
+    Use the data path utility to get a portable, platform-independent path:
+
+    ```python
+    from Basilisk.utilities import dataFileToPath
+
+    spicePath = dataFileToPath("EphemerisData/de430.bsp")
+    ```
+
+    This works for both pip-installed and source-built versions. On first use, `pooch` downloads the file to a system cache directory.
+
+    <Note>
+      Do not hard-code paths like `supportData/EphemerisData/de430.bsp` in your scripts — these paths will fail on pip-installed versions.
+    </Note>
+  </Accordion>
+
+  <Accordion title="How do I perform a clean build?">
+    For most cases, delete the `dist3` folder and rebuild:
+
+    ```bash
+    rm -rf dist3
+    python conanfile.py
+    ```
+
+    If you still see stale dependency issues, also delete the `.conan2` cache in your home directory:
+
+    ```bash
+    rm -rf ~/.conan2
+    python conanfile.py
+    ```
+
+    Note that deleting `.conan2` forces all dependencies to be re-downloaded on the next build.
+  </Accordion>
+
+  <Accordion title="How do I configure PyCharm for Basilisk auto-complete?">
+    PyCharm can auto-complete Basilisk module variables and commands if you add the Basilisk package to the project structure.
+
+    1. Open **Settings → Project → Project Structure**.
+    2. Add the directory containing the Basilisk package as a source root.
+    3. PyCharm will index the package and provide auto-complete for module attributes.
+
+    See the [PyCharm Project Structure documentation](https://www.jetbrains.com/help/pycharm/configuring-project-structure.html) for detailed steps.
+  </Accordion>
+
+  <Accordion title="How do I visualize a simulation with Vizard?">
+    Basilisk integrates with the [Vizard](https://hanspeterschaub.info/basilisk/Vizard/Vizard.html) visualization application. To enable it in a simulation script:
+
+    ```python
+    from Basilisk.utilities import vizSupport
+
+    # Enable visualization (set saveFile to record for offline playback)
+    viz = vizSupport.enableUnityVisualization(scSim, simTaskName, scObject)
+    # viz = vizSupport.enableUnityVisualization(scSim, simTaskName, scObject,
+    #                                           saveFile="mySimulation")
+    ```
+
+    Check whether `vizInterface` was built before running Vizard-specific code:
+
+    ```python
+    if vizSupport.vizFound:
+        viz = vizSupport.enableUnityVisualization(...)
+    ```
+
+    Vizard 2.3.1 and newer is supported by the current release.
+  </Accordion>
+
+  <Accordion title="How do I use MuJoCo dynamics in Basilisk?">
+    Basilisk supports [MuJoCo](https://mujoco.org) as an alternate dynamics engine alongside the native spacecraft dynamics. To use it:
+
+    1. Build Basilisk from source with MuJoCo support enabled.
+    2. Create an `MJScene` object and add `MJBody`, `MJJoint`, and actuator objects to it.
+    3. Add the `MJScene` to your simulation task.
+
+    Example scenarios demonstrating MuJoCo dynamics include `scenarioAttitudeFeedbackRWMuJoCo` and `scenarioFormationFlyingWithDrag`. Run `bskExamples` to download them.
+
+    <Note>
+      MuJoCo integration is actively developed. Additional capabilities including landing dynamics and expanded actuator support are in progress.
+    </Note>
+  </Accordion>
+
+  <Accordion title="What Python versions does Basilisk support?">
+    Basilisk supports Python 3.9 through 3.13. Pre-compiled pip wheels are available for all supported versions on macOS, Linux, and Windows.
+
+    Python 3.8 support was deprecated in version 2.8.0 and will be removed in a future release.
+
+    The current release adds cp313 wheel builds for Python 3.13 with updated SWIG ABI support.
+  </Accordion>
+
+  <Accordion title="How do I contribute a new Basilisk module?">
+    All new modules must:
+
+    1. Include a unit test file (filename beginning with `test_`).
+    2. Include a `.rst` documentation file (follow the template in `src/moduleTemplates/`).
+    3. Have unit test methods with documentation strings.
+    4. Include a copyright statement with the current year.
+    5. Follow the [Coding Guidelines](/support/coding-guidelines).
+    6. Include a release-note snippet in `docs/source/Support/bskReleaseNotesSnippets/`.
+
+    For example scenarios placed in the `examples/` folder, add a unit test in `src/tests/` that imports and runs the example file, and link the example in `examples/_default.rst`.
+
+    See [CONTRIBUTING.md](https://github.com/AVSLab/basilisk/blob/develop/CONTRIBUTING.md) for the full PR workflow.
+  </Accordion>
+</AccordionGroup>
