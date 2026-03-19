@@ -1,5 +1,5 @@
 ---
-title: navAggregate (navTransSimple)
+title: navAggregate
 description: Navigation message aggregator that blends multiple attitude and translational navigation messages into a single output, selecting which source to use for each navigation quantity.
 ---
 
@@ -7,11 +7,13 @@ description: Navigation message aggregator that blends multiple attitude and tra
 
 The navigation aggregate module (`navAggregate`) combines up to `MAX_AGG_NAV_MSG` (10) attitude navigation messages and up to 10 translational navigation messages into a single `NavAttMsg` and `NavTransMsg` output. You select the source index for each navigation quantity independently, which lets you pick the best sensor for position, velocity, attitude, rate, and accumulated delta-v separately.
 
-> **Note:** The assignment in the task description refers to this module as `navTransSimple`. In the Basilisk source tree the module is located at `src/fswAlgorithms/transDetermination/navAggregate` and its C-level prefix is `aggregateNav`.
+The module is located at `src/fswAlgorithms/transDetermination/navAggregate` and imported as:
 
 ```python
 from Basilisk.fswAlgorithms import navAggregate
+```
 
+```python
 nav = navAggregate.NavAggregateData()
 ```
 

@@ -5,3 +5,10 @@
 # Draft content
 drafts/
 *.draft.mdx
+
+# Legacy Mintlify starter kit files (not part of Basilisk docs)
+ai-tools/
+api-reference/
+essentials/
+snippets/
+development.mdx

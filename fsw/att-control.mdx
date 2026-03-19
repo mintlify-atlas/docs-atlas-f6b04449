@@ -53,23 +53,22 @@ If you connect `rwParamsInMsg`, you must also connect `rwSpeedsInMsg`. `rwAvailI
 ```python
 from Basilisk.fswAlgorithms import mrpFeedback
 
-controller = mrpFeedback.mrpFeedbackConfig()
-wrap = mrpFeedback.mrpFeedbackWrap(controller)
-wrap.ModelTag = "mrpFeedback"
+mrpControl = mrpFeedback.mrpFeedback()
+mrpControl.ModelTag = "mrpFeedback"
 
 # gains
-controller.K  = 3.5     # [rad/s]  proportional gain
-controller.P  = 30.0    # [N*m*s]  rate feedback gain
-controller.Ki = 0.0002  # [N*m]    integral gain (set < 0 to disable)
-controller.integralLimit = 2.0 / controller.Ki  # [N*m]
+mrpControl.K  = 3.5     # [rad/s]  proportional gain
+mrpControl.P  = 30.0    # [N*m*s]  rate feedback gain
+mrpControl.Ki = 0.0002  # [N*m]    integral gain (set < 0 to disable)
+mrpControl.integralLimit = 2.0 / mrpControl.Ki * 0.1  # [N*m]
 
 # connect messages
-wrap.guidInMsg.subscribeTo(attGuidMsg)
-wrap.vehConfigInMsg.subscribeTo(vehConfigMsg)
-wrap.rwParamsInMsg.subscribeTo(rwParamsMsg)
-wrap.rwSpeedsInMsg.subscribeTo(rwSpeedMsg)
+mrpControl.guidInMsg.subscribeTo(attGuidMsg)
+mrpControl.vehConfigInMsg.subscribeTo(vehConfigMsg)
+mrpControl.rwParamsInMsg.subscribeTo(rwParamsMsg)
+mrpControl.rwSpeedsInMsg.subscribeTo(rwSpeedMsg)
 
-scSim.AddModelToTask(taskName, wrap, controller)
+scSim.AddModelToTask(taskName, mrpControl)
 ```
 
 <Tip>

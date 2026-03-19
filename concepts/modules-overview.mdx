@@ -116,20 +116,25 @@ The `simulation/dynamics` package contains the core mechanical simulation:
     - `rateServoFullNonlinear` — full nonlinear rate servo for reaction wheel speed management
     - `thrForceMapping` — maps a desired torque to thruster on-time pulses
   </Accordion>
-  <Accordion title="orbitControl">
-    Orbit control and targeting modules:
+  <Accordion title="dvGuidance / orbit control">
+    Orbit control and targeting modules (located in `fswAlgorithms/dvGuidance`):
 
-    - `dvAccumulation` — integrates applied delta-V from thruster firing history
-    - `lambertSolver` — Lambert problem solver for transfer orbit design
-    - `formationBarycentricVelocity` — formation flying guidance using barycentric frame control
+    - `lambertPlanner` — propagates current state to maneuver time and packages the Lambert problem
+    - `lambertSolver` — Lambert problem solver for two-impulse orbit transfer design
+    - `lambertValidator` — validates the Lambert solution and outputs the first delta-V command
+    - `lambertSecondDV` — computes the second delta-V at the end of the Lambert arc
+    - `orbElemOffset` — computes a reference position offset from a chief by orbital element differences
     - `smallBodyWaypointFeedback` — proximity operations waypoint guidance for small body missions
   </Accordion>
   <Accordion title="effectorInterfaces">
-    Modules that translate high-level commands into actuator-specific commands:
+    Modules that translate high-level commands into actuator-specific commands (located in `fswAlgorithms/effectorInterfaces`):
 
     - `rwMotorTorque` — distributes a desired control torque across the reaction wheel array
     - `rwMotorVoltage` — maps wheel torque commands to motor voltage
-    - `MtbMomentumManagementSimple` — magnetorquer-based momentum dumping
+    - `thrForceMapping` — maps a desired force/torque vector to thruster on-time fractions
+    - `thrFiringSchmitt` — Schmitt trigger logic for thruster pulse-width modulation
+    - `thrFiringRemainder` — remainder thruster firing to minimize accumulated error
+    - `dipoleMapping` — maps a desired magnetic dipole to magnetorquer commands
   </Accordion>
 </AccordionGroup>
 
@@ -142,7 +147,7 @@ The `simulation/dynamics` package contains the core mechanical simulation:
 For a basic attitude control simulation you typically need:
 
 1. **Dynamics**: `spacecraft`, `reactionWheels`, `gravityEffector`, `spiceInterface`
-2. **Sensors**: `simpleNav` (a navigation filter or simple state reader)
+2. **Navigation**: `simpleNav` (passes through truth state with optional noise; located in `simulation/navigation`)
 3. **Guidance**: one `attGuidance` module matching your pointing mode
 4. **Control**: `attTrackingError` + `mrpFeedback` + `rwMotorTorque`
 
